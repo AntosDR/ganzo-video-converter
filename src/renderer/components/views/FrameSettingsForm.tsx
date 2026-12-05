@@ -8,11 +8,40 @@ import type { FrameSettingsErrors } from '../../types/workflow';
 export interface FrameSettingsFormProps {
 	/** Current JPG frame extraction parameters. */
 	settings: FrameSettings;
+	/** Known source duration in seconds, or `null` if unavailable. */
+	maxDuration: number | null;
+	/** Known source resolution (`WIDTHxHEIGHT`), or `null` if unavailable. */
+	sourceResolution: string | null;
 	/** Per-field validation messages shown inline under affected controls. */
 	errors: FrameSettingsErrors;
 	/** Updates the frame extraction settings object. */
 	onChange: (next: FrameSettings) => void;
 }
+
+const estimateFrameCount = (
+	settings: FrameSettings,
+	maxDuration: number | null,
+): number | null => {
+	const value = settings.samplingValue;
+	if (!settings.samplingMode || value == null || value <= 0) return null;
+	if (settings.samplingMode === 'frameCount') return Math.round(value);
+	const range =
+		settings.durationSeconds ??
+		(maxDuration != null
+			? Math.max(0, maxDuration - (settings.startSeconds ?? 0))
+			: null);
+	if (range == null || range <= 0) return null;
+	switch (settings.samplingMode) {
+		case 'timeInterval':
+			return Math.max(1, Math.floor(range / value));
+		case 'frameRate':
+			return Math.max(1, Math.round(range * value));
+		case 'percentage':
+			return Math.max(1, Math.floor(100 / value));
+		default:
+			return null;
+	}
+};
 
 /**
  * Form fieldset for configuring JPG frame extraction timing, dimensions,
@@ -20,18 +49,32 @@ export interface FrameSettingsFormProps {
  */
 export function FrameSettingsForm({
 	settings,
+	maxDuration,
+	sourceResolution,
 	errors,
 	onChange,
 }: FrameSettingsFormProps) {
+	const estimatedFrames = estimateFrameCount(settings, maxDuration);
+
 	return (
 		<fieldset className="frame-settings">
 			<legend>JPG frame settings</legend>
+			{(maxDuration != null || estimatedFrames != null) && (
+				<p className="settings-hint">
+					{maxDuration != null &&
+						`Max duration: ${maxDuration.toFixed(1)}s`}
+					{maxDuration != null && estimatedFrames != null && ' · '}
+					{estimatedFrames != null &&
+						`Estimated output: ~${estimatedFrames} frames`}
+				</p>
+			)}
 			<div className="settings-field">
 				<label htmlFor="start-time">Start time (seconds)</label>
 				<input
 					id="start-time"
 					type="number"
 					min="0"
+					max={maxDuration ?? undefined}
 					step="0.1"
 					aria-invalid={Boolean(errors.startSeconds)}
 					aria-describedby={
@@ -64,6 +107,7 @@ export function FrameSettingsForm({
 					id="duration"
 					type="number"
 					min="0.1"
+					max={maxDuration ?? undefined}
 					step="0.1"
 					aria-invalid={Boolean(errors.durationSeconds)}
 					aria-describedby={
@@ -95,7 +139,11 @@ export function FrameSettingsForm({
 				<input
 					id="output-size"
 					type="text"
-					placeholder="1280x720"
+					placeholder={
+						sourceResolution
+							? `Original (${sourceResolution})`
+							: '1280x720'
+					}
 					aria-invalid={Boolean(errors.size)}
 					aria-describedby={
 						errors.size ? 'output-size-error' : undefined
@@ -108,6 +156,32 @@ export function FrameSettingsForm({
 						})
 					}
 				/>
+				<div className="preset-row">
+					<button
+						type="button"
+						onClick={() =>
+							onChange({ ...settings, size: undefined })
+						}
+					>
+						Original
+					</button>
+					<button
+						type="button"
+						onClick={() =>
+							onChange({ ...settings, size: '1280x720' })
+						}
+					>
+						720p
+					</button>
+					<button
+						type="button"
+						onClick={() =>
+							onChange({ ...settings, size: '640x360' })
+						}
+					>
+						360p
+					</button>
+				</div>
 				{errors.size && (
 					<span
 						id="output-size-error"

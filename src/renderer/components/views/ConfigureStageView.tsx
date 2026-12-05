@@ -3,17 +3,29 @@ import type {
 	AudioReplaceSettings,
 	FrameSettings,
 	MediaDescriptor,
+	VideoCompressSettings,
+	VideoResizeSettings,
+	VideoTranscodeSettings,
+	VideoTrimSettings,
 } from '../../../shared/media-contract';
 import type {
 	Action,
 	AudioReplaceSettingsErrors,
 	FrameSettingsErrors,
 	JobState,
+	VideoCompressSettingsErrors,
+	VideoResizeSettingsErrors,
+	VideoTranscodeSettingsErrors,
+	VideoTrimSettingsErrors,
 } from '../../types/workflow';
 import { AudioExtractSettingsForm } from './AudioExtractSettingsForm';
 import { AudioReplaceSettingsForm } from './AudioReplaceSettingsForm';
 import { FrameSettingsForm } from './FrameSettingsForm';
 import { JobStatusPanel } from './JobStatusPanel';
+import { VideoCompressSettingsForm } from './VideoCompressSettingsForm';
+import { VideoResizeSettingsForm } from './VideoResizeSettingsForm';
+import { VideoTranscodeSettingsForm } from './VideoTranscodeSettingsForm';
+import { VideoTrimSettingsForm } from './VideoTrimSettingsForm';
 
 /** Props for {@link ConfigureStageView}. */
 export interface ConfigureStageViewProps {
@@ -37,6 +49,22 @@ export interface ConfigureStageViewProps {
 	secondaryAudioName: string;
 	/** Per-field validation messages for {@link audioReplaceSettings}. */
 	audioReplaceErrors: AudioReplaceSettingsErrors;
+	/** Current video transcoding settings. */
+	videoTranscodeSettings: VideoTranscodeSettings;
+	/** Per-field validation messages for {@link videoTranscodeSettings}. */
+	videoTranscodeErrors: VideoTranscodeSettingsErrors;
+	/** Current video trimming settings. */
+	videoTrimSettings: VideoTrimSettings;
+	/** Per-field validation messages for {@link videoTrimSettings}. */
+	videoTrimErrors: VideoTrimSettingsErrors;
+	/** Current video resize/crop settings. */
+	videoResizeSettings: VideoResizeSettings;
+	/** Per-field validation messages for {@link videoResizeSettings}. */
+	videoResizeErrors: VideoResizeSettingsErrors;
+	/** Current video compression settings. */
+	videoCompressSettings: VideoCompressSettings;
+	/** Per-field validation messages for {@link videoCompressSettings}. */
+	videoCompressErrors: VideoCompressSettingsErrors;
 	/** Current JPG frame extraction settings. */
 	frameSettings: FrameSettings;
 	/** Per-field validation messages for {@link frameSettings}. */
@@ -59,6 +87,14 @@ export interface ConfigureStageViewProps {
 	onChangeAudioReplaceSettings: (next: AudioReplaceSettings) => void;
 	/** Opens the native picker for a secondary audio file. */
 	onSelectAudioFile: () => void | Promise<void>;
+	/** Updates video transcoding settings. */
+	onChangeVideoTranscodeSettings: (next: VideoTranscodeSettings) => void;
+	/** Updates video trimming settings. */
+	onChangeVideoTrimSettings: (next: VideoTrimSettings) => void;
+	/** Updates video resize/crop settings. */
+	onChangeVideoResizeSettings: (next: VideoResizeSettings) => void;
+	/** Updates video compression settings. */
+	onChangeVideoCompressSettings: (next: VideoCompressSettings) => void;
 	/** Updates JPG frame extraction settings. */
 	onChangeFrameSettings: (next: FrameSettings) => void;
 	/** Opens the native output file/folder picker. */
@@ -80,6 +116,10 @@ const ACTION_LABELS: Record<Action, string> = {
 	'audio-replace': 'Replace / mix audio',
 	'audio-mute': 'Remove audio (Mute)',
 	cover: 'Cover art extraction',
+	'video-transcode': 'Convert format / transcode',
+	'video-trim': 'Trim / cut clip',
+	'video-resize': 'Resize / crop',
+	'video-compress': 'Compress / optimize',
 	frames: 'JPG frame extraction',
 };
 
@@ -98,6 +138,14 @@ export function ConfigureStageView({
 	audioReplaceSettings,
 	secondaryAudioName,
 	audioReplaceErrors,
+	videoTranscodeSettings,
+	videoTranscodeErrors,
+	videoTrimSettings,
+	videoTrimErrors,
+	videoResizeSettings,
+	videoResizeErrors,
+	videoCompressSettings,
+	videoCompressErrors,
 	frameSettings,
 	settingsErrors,
 	hasSettingsError,
@@ -109,6 +157,10 @@ export function ConfigureStageView({
 	onChangeAudioExtractSettings,
 	onChangeAudioReplaceSettings,
 	onSelectAudioFile,
+	onChangeVideoTranscodeSettings,
+	onChangeVideoTrimSettings,
+	onChangeVideoResizeSettings,
+	onChangeVideoCompressSettings,
 	onChangeFrameSettings,
 	onChooseOutput,
 	onStartExtraction,
@@ -140,6 +192,8 @@ export function ConfigureStageView({
 					{action === 'audio' && jobState === 'idle' && (
 						<AudioExtractSettingsForm
 							settings={audioExtractSettings}
+							sourceAudioCodec={media.audioCodec}
+							sourceAudioBitrate={media.audioBitrate}
 							onChange={onChangeAudioExtractSettings}
 						/>
 					)}
@@ -149,15 +203,57 @@ export function ConfigureStageView({
 							settings={audioReplaceSettings}
 							audioFileName={secondaryAudioName}
 							hasSourceAudio={media.audioCodec != null}
+							maxDuration={media.durationSeconds}
 							errors={audioReplaceErrors}
 							onSelectAudioFile={onSelectAudioFile}
 							onChange={onChangeAudioReplaceSettings}
 						/>
 					)}
 
+					{action === 'video-transcode' && jobState === 'idle' && (
+						<VideoTranscodeSettingsForm
+							settings={videoTranscodeSettings}
+							sourceContainer={media.container}
+							sourceCodec={media.videoCodec}
+							sourceResolution={media.resolution}
+							errors={videoTranscodeErrors}
+							onChange={onChangeVideoTranscodeSettings}
+						/>
+					)}
+
+					{action === 'video-trim' && jobState === 'idle' && (
+						<VideoTrimSettingsForm
+							settings={videoTrimSettings}
+							maxDuration={media.durationSeconds}
+							errors={videoTrimErrors}
+							onChange={onChangeVideoTrimSettings}
+						/>
+					)}
+
+					{action === 'video-resize' && jobState === 'idle' && (
+						<VideoResizeSettingsForm
+							settings={videoResizeSettings}
+							sourceResolution={media.resolution}
+							errors={videoResizeErrors}
+							onChange={onChangeVideoResizeSettings}
+						/>
+					)}
+
+					{action === 'video-compress' && jobState === 'idle' && (
+						<VideoCompressSettingsForm
+							settings={videoCompressSettings}
+							durationSeconds={media.durationSeconds}
+							fileSizeBytes={media.fileSizeBytes ?? null}
+							errors={videoCompressErrors}
+							onChange={onChangeVideoCompressSettings}
+						/>
+					)}
+
 					{action === 'frames' && jobState === 'idle' && (
 						<FrameSettingsForm
 							settings={frameSettings}
+							maxDuration={media.durationSeconds}
+							sourceResolution={media.resolution}
 							errors={settingsErrors}
 							onChange={onChangeFrameSettings}
 						/>

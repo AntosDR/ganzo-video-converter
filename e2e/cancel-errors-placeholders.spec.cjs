@@ -14,11 +14,11 @@ test('keeps legacy placeholders unavailable and prevents invalid JPG settings', 
 	try {
 		await selectMedia(ganzo.page);
 		await acceptMedia(ganzo.page);
-		for (let index = 0; index < 5; index += 1)
+		for (let index = 0; index < 9; index += 1)
 			await ganzo.page
 				.getByRole('button', { name: 'Next action' })
 				.click();
-		for (const name of ['Change format', 'Add watermark']) {
+		for (const name of ['Add watermark']) {
 			const card = ganzo.page.getByRole('article', {
 				name: `${name}, unavailable`,
 			});
@@ -26,13 +26,9 @@ test('keeps legacy placeholders unavailable and prevents invalid JPG settings', 
 			await expect(
 				card.getByRole('button', { name: 'Not available' }),
 			).toBeDisabled();
-			if (name !== 'Add watermark')
-				await ganzo.page
-					.getByRole('button', { name: 'Next action' })
-					.click();
 		}
 
-		for (let index = 0; index < 6; index += 1)
+		for (let index = 0; index < 9; index += 1)
 			await ganzo.page
 				.getByRole('button', { name: 'Previous action' })
 				.click();

@@ -10,6 +10,7 @@ export type MediaDescriptor = {
 	audioCodec: string | null;
 	audioBitrate: string | null;
 	hasCover: boolean;
+	fileSizeBytes?: number | null;
 };
 
 /** Supported output formats for audio extraction. */
@@ -44,6 +45,59 @@ export type SelectedAudioFile = {
 	name: string;
 };
 
+/** Supported output containers for video transcoding. */
+export type VideoContainer = 'mp4' | 'webm' | 'mkv' | 'mov' | 'gif';
+
+/** Supported video codecs for transcoding. */
+export type VideoCodecOption = 'libx264' | 'libx265' | 'libvpx' | 'libvpx-vp9';
+
+/** Parameters for transcoding a video to another container or codec. */
+export type VideoTranscodeSettings = {
+	container: VideoContainer;
+	videoCodec?: VideoCodecOption;
+	resolution?: string;
+	crf?: number;
+	videoBitrate?: string;
+};
+
+/** Parameters for trimming/cutting a time range from a video. */
+export type VideoTrimSettings = {
+	startSeconds?: number;
+	endSeconds?: number;
+	losslessCopy?: boolean;
+};
+
+/** Mode for resizing or cropping a video. */
+export type VideoResizeMode = 'resize' | 'crop';
+
+/** Standard aspect ratio presets or custom crop box. */
+export type CropAspectRatio = '16:9' | '4:3' | '1:1' | '9:16' | 'custom';
+
+/** Parameters for resizing or cropping a video. */
+export type VideoResizeSettings = {
+	mode: VideoResizeMode;
+	width?: number;
+	height?: number;
+	aspectRatio?: CropAspectRatio;
+	cropWidth?: number;
+	cropHeight?: number;
+	cropX?: number;
+	cropY?: number;
+};
+
+/** Compression strategy: quality preset (CRF) or target file size in MB. */
+export type VideoCompressMode = 'preset' | 'targetSize';
+
+/** Quality preset levels for CRF-based video compression. */
+export type VideoCompressPreset = 'high' | 'balanced' | 'compact';
+
+/** Parameters for compressing or optimizing a video file. */
+export type VideoCompressSettings = {
+	mode: VideoCompressMode;
+	preset?: VideoCompressPreset;
+	targetSizeMb?: number;
+};
+
 /** Supported strategies for selecting frames from a video. */
 export type FrameSamplingMode =
 	| 'frameInterval'
@@ -67,6 +121,14 @@ export type StartExtractionRequest =
 	| { jobId: string; kind: 'audio-replace'; settings: AudioReplaceSettings }
 	| { jobId: string; kind: 'audio-mute' }
 	| { jobId: string; kind: 'cover-jpg' }
+	| {
+			jobId: string;
+			kind: 'video-transcode';
+			settings: VideoTranscodeSettings;
+	  }
+	| { jobId: string; kind: 'video-trim'; settings: VideoTrimSettings }
+	| { jobId: string; kind: 'video-resize'; settings: VideoResizeSettings }
+	| { jobId: string; kind: 'video-compress'; settings: VideoCompressSettings }
 	| { jobId: string; kind: 'frames-jpg'; settings: FrameSettings };
 
 /** Output format requested for an extraction or processing job. */
@@ -77,6 +139,7 @@ export type ChooseOutputRequest = {
 	jobId: string;
 	kind: ExtractionKind;
 	format?: AudioFormat;
+	container?: VideoContainer;
 };
 
 /** Progress update sent from the main process for an active job. */
@@ -90,8 +153,7 @@ export type ExtractionProgress = {
 export type ExtractionResult =
 	| {
 			status: 'success';
-			kind:
-				'audio-extract' | 'audio-replace' | 'audio-mute' | 'cover-jpg';
+			kind: Exclude<ExtractionKind, 'frames-jpg'>;
 			outputPath: string;
 	  }
 	| {

@@ -1,9 +1,20 @@
 /** Supported extraction and processing actions available in the workflow. */
 export type Action =
-	'audio' | 'frames' | 'audio-replace' | 'audio-mute' | 'cover';
+	| 'audio'
+	| 'frames'
+	| 'audio-replace'
+	| 'audio-mute'
+	| 'cover'
+	| 'video-transcode'
+	| 'video-trim'
+	| 'video-resize'
+	| 'video-compress';
 
 /** Media stream category targeted by an action. */
 export type MediaTarget = 'audio' | 'video' | 'both';
+
+/** Roadmap capability group used for visual categorization of action cards. */
+export type ActionCategory = 'audio' | 'video' | 'frames' | 'overlays';
 
 /** Lifecycle states for an extraction job in the renderer. */
 export type JobState =
@@ -26,6 +37,29 @@ export type AudioReplaceSettingsErrors = Partial<
 	Record<'audioPath' | 'mode' | 'offsetSeconds', string>
 >;
 
+/** Field-level validation error messages for video transcoding settings. */
+export type VideoTranscodeSettingsErrors = Partial<
+	Record<'resolution' | 'crf' | 'videoBitrate', string>
+>;
+
+/** Field-level validation error messages for video trimming settings. */
+export type VideoTrimSettingsErrors = Partial<
+	Record<'startSeconds' | 'endSeconds', string>
+>;
+
+/** Field-level validation error messages for video resize/crop settings. */
+export type VideoResizeSettingsErrors = Partial<
+	Record<
+		'width' | 'height' | 'cropWidth' | 'cropHeight' | 'cropX' | 'cropY',
+		string
+	>
+>;
+
+/** Field-level validation error messages for video compression settings. */
+export type VideoCompressSettingsErrors = Partial<
+	Record<'targetSizeMb', string>
+>;
+
 /** Descriptor for an individual dot button in {@link CarouselDots}. */
 export interface CarouselDotItem {
 	/** Accessible label announcing the slide index and title. */
@@ -44,4 +78,6 @@ export interface AvailableActionCard {
 	text: string;
 	/** Whether the action targets audio, video, or both media types. */
 	mediaTarget: MediaTarget;
+	/** Roadmap capability group for contextual card styling. */
+	category: ActionCategory;
 }

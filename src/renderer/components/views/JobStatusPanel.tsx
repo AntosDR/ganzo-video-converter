@@ -31,6 +31,10 @@ const ACTION_SUCCESS_LABEL: Record<Action, string> = {
 	'audio-replace': 'Updated video audio',
 	'audio-mute': 'Muted video',
 	cover: 'Cover art image',
+	'video-transcode': 'Transcoded video',
+	'video-trim': 'Trimmed video',
+	'video-resize': 'Resized / cropped video',
+	'video-compress': 'Compressed video',
 	frames: 'JPG frames',
 };
 

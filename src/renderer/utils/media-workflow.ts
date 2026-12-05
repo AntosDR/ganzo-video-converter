@@ -2,12 +2,21 @@ import type {
 	AudioReplaceSettings,
 	FrameSettings,
 	MediaDescriptor,
+	VideoCompressSettings,
+	VideoResizeSettings,
+	VideoTranscodeSettings,
+	VideoTrimSettings,
 } from '../../shared/media-contract';
 import type {
 	Action,
+	ActionCategory,
 	AudioReplaceSettingsErrors,
 	AvailableActionCard,
 	FrameSettingsErrors,
+	VideoCompressSettingsErrors,
+	VideoResizeSettingsErrors,
+	VideoTranscodeSettingsErrors,
+	VideoTrimSettingsErrors,
 } from '../types/workflow';
 
 /** Display labels for the three vertical workflow stages. */
@@ -24,38 +33,78 @@ export const AVAILABLE_ACTIONS: AvailableActionCard[] = [
 		title: 'Extract audio',
 		text: 'Extract audio to MP3, AAC, WAV, FLAC, or OGG.',
 		mediaTarget: 'both',
+		category: 'audio',
 	},
 	{
 		key: 'frames',
 		title: 'Extract frames to JPG',
 		text: 'Create numbered JPG frames in a chosen folder.',
 		mediaTarget: 'video',
+		category: 'frames',
 	},
 	{
 		key: 'audio-replace',
 		title: 'Replace / mix audio',
 		text: 'Replace or mix the video audio track with another audio file.',
 		mediaTarget: 'video',
+		category: 'audio',
 	},
 	{
 		key: 'audio-mute',
 		title: 'Remove audio (Mute)',
 		text: 'Strip the audio stream without re-encoding video.',
 		mediaTarget: 'video',
+		category: 'audio',
 	},
 	{
 		key: 'cover',
 		title: 'Extract cover',
 		text: 'Extract embedded cover art as a JPG image.',
 		mediaTarget: 'audio',
+		category: 'frames',
+	},
+	{
+		key: 'video-trim',
+		title: 'Trim / cut clip',
+		text: 'Extract a time range with optional lossless stream copy.',
+		mediaTarget: 'video',
+		category: 'video',
+	},
+	{
+		key: 'video-compress',
+		title: 'Compress / optimize',
+		text: 'Reduce file size using quality presets or a target size.',
+		mediaTarget: 'video',
+		category: 'video',
+	},
+	{
+		key: 'video-resize',
+		title: 'Resize / crop',
+		text: 'Scale video dimensions or crop to standard aspect ratios.',
+		mediaTarget: 'video',
+		category: 'video',
+	},
+	{
+		key: 'video-transcode',
+		title: 'Convert format / transcode',
+		text: 'Convert between MP4, WebM, MKV, MOV, and animated GIF.',
+		mediaTarget: 'video',
+		category: 'video',
 	},
 ];
 
 /** Upcoming actions shown as disabled placeholders in the action carousel. */
-export const PLACEHOLDER_ACTIONS: Array<[string, string]> = [
-	['Change format', 'Not available yet'],
-	['Add watermark', 'Not available yet'],
+export const PLACEHOLDER_ACTIONS: Array<[string, string, ActionCategory]> = [
+	['Add watermark', 'Not available yet', 'overlays'],
 ];
+
+/** Display labels for roadmap capability groups. */
+export const ACTION_CATEGORY_LABELS: Record<ActionCategory, string> = {
+	audio: 'Audio',
+	video: 'Video & Format',
+	frames: 'Frames & Images',
+	overlays: 'Overlays & Filters',
+};
 
 /**
  * Checks whether an action is supported for the given inspected media.
@@ -77,6 +126,10 @@ export const isActionAvailable = (
 			return media.videoCodec != null && media.audioCodec != null;
 		case 'cover':
 			return media.hasCover;
+		case 'video-transcode':
+		case 'video-trim':
+		case 'video-resize':
+		case 'video-compress':
 		case 'frames':
 			return media.videoCodec != null;
 	}
@@ -206,6 +259,143 @@ export const audioReplaceSettingsError = (
 		(!Number.isFinite(settings.offsetSeconds) || settings.offsetSeconds < 0)
 	) {
 		errors.offsetSeconds = 'Offset must be zero or a positive number.';
+	}
+	return errors;
+};
+
+/** Computes field-level validation errors for video transcoding settings. */
+export const videoTranscodeSettingsError = (
+	settings: VideoTranscodeSettings,
+): VideoTranscodeSettingsErrors => {
+	const errors: VideoTranscodeSettingsErrors = {};
+	if (
+		settings.resolution &&
+		!/^[1-9]\d{1,4}x[1-9]\d{1,4}$/i.test(settings.resolution)
+	) {
+		errors.resolution =
+			'Resolution must use WIDTHxHEIGHT, for example 1280x720.';
+	}
+	if (
+		settings.crf != null &&
+		(!Number.isFinite(settings.crf) ||
+			settings.crf < 0 ||
+			settings.crf > 51)
+	) {
+		errors.crf = 'CRF must be between 0 and 51.';
+	}
+	if (
+		settings.videoBitrate &&
+		!/^[1-9]\d*[kKmM]?$/.test(settings.videoBitrate)
+	) {
+		errors.videoBitrate =
+			'Video bitrate must be a positive rate, for example 2500k.';
+	}
+	return errors;
+};
+
+/** Computes field-level validation errors for video trim settings. */
+export const videoTrimSettingsError = (
+	settings: VideoTrimSettings,
+	mediaDuration: number | null,
+): VideoTrimSettingsErrors => {
+	const errors: VideoTrimSettingsErrors = {};
+	const start = settings.startSeconds ?? 0;
+	if (!Number.isFinite(start) || start < 0) {
+		errors.startSeconds = 'Start time must be zero or a positive number.';
+	} else if (mediaDuration != null && start >= mediaDuration) {
+		errors.startSeconds =
+			'Start time must be shorter than the media duration.';
+	}
+	if (settings.endSeconds != null) {
+		if (
+			!Number.isFinite(settings.endSeconds) ||
+			settings.endSeconds <= start
+		) {
+			errors.endSeconds = 'End time must be greater than start time.';
+		} else if (
+			mediaDuration != null &&
+			settings.endSeconds > mediaDuration
+		) {
+			errors.endSeconds = 'End time cannot exceed the media duration.';
+		}
+	}
+	return errors;
+};
+
+/** Computes field-level validation errors for video resize/crop settings. */
+export const videoResizeSettingsError = (
+	settings: VideoResizeSettings,
+): VideoResizeSettingsErrors => {
+	const errors: VideoResizeSettingsErrors = {};
+	if (settings.mode === 'resize') {
+		if (settings.width == null && settings.height == null) {
+			errors.width = 'Specify width or height.';
+		}
+		if (
+			settings.width != null &&
+			(!Number.isInteger(settings.width) ||
+				settings.width < 16 ||
+				settings.width > 16384)
+		) {
+			errors.width = 'Width must be an integer between 16 and 16384.';
+		}
+		if (
+			settings.height != null &&
+			(!Number.isInteger(settings.height) ||
+				settings.height < 16 ||
+				settings.height > 16384)
+		) {
+			errors.height = 'Height must be an integer between 16 and 16384.';
+		}
+	} else if (settings.aspectRatio === 'custom') {
+		if (
+			settings.cropWidth == null ||
+			!Number.isInteger(settings.cropWidth) ||
+			settings.cropWidth < 16
+		) {
+			errors.cropWidth = 'Crop width must be at least 16 pixels.';
+		}
+		if (
+			settings.cropHeight == null ||
+			!Number.isInteger(settings.cropHeight) ||
+			settings.cropHeight < 16
+		) {
+			errors.cropHeight = 'Crop height must be at least 16 pixels.';
+		}
+		if (
+			settings.cropX != null &&
+			(!Number.isInteger(settings.cropX) || settings.cropX < 0)
+		) {
+			errors.cropX = 'Offset X must be zero or a positive integer.';
+		}
+		if (
+			settings.cropY != null &&
+			(!Number.isInteger(settings.cropY) || settings.cropY < 0)
+		) {
+			errors.cropY = 'Offset Y must be zero or a positive integer.';
+		}
+	}
+	return errors;
+};
+
+/** Computes field-level validation errors for video compression settings. */
+export const videoCompressSettingsError = (
+	settings: VideoCompressSettings,
+	mediaDuration: number | null,
+): VideoCompressSettingsErrors => {
+	const errors: VideoCompressSettingsErrors = {};
+	if (settings.mode === 'targetSize') {
+		if (
+			settings.targetSizeMb == null ||
+			!Number.isFinite(settings.targetSizeMb) ||
+			settings.targetSizeMb <= 0
+		) {
+			errors.targetSizeMb =
+				'Target size must be a positive number in MB.';
+		} else if (mediaDuration == null || mediaDuration <= 0) {
+			errors.targetSizeMb =
+				'Target size compression requires a known media duration.';
+		}
 	}
 	return errors;
 };

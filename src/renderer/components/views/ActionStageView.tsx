@@ -4,6 +4,7 @@ import type { Swiper as SwiperInstance } from 'swiper';
 import type { MediaDescriptor } from '../../../shared/media-contract';
 import type { Action, CarouselDotItem } from '../../types/workflow';
 import {
+	ACTION_CATEGORY_LABELS,
 	AVAILABLE_ACTIONS,
 	PLACEHOLDER_ACTIONS,
 	isActionAvailable,
@@ -95,7 +96,16 @@ export function ActionStageView({
 								inert={isNonActiveSlide}
 							>
 								{available ? (
-									<article className="action-card">
+									<article
+										className={`action-card action-card--${card.category}`}
+									>
+										<span className="action-category-badge">
+											{
+												ACTION_CATEGORY_LABELS[
+													card.category
+												]
+											}
+										</span>
 										<h3>{card.title}</h3>
 										<p>{card.text}</p>
 										<button
@@ -109,7 +119,16 @@ export function ActionStageView({
 										</button>
 									</article>
 								) : (
-									<article className="action-card unavailable-card">
+									<article
+										className={`action-card action-card--${card.category} unavailable-card`}
+									>
+										<span className="action-category-badge">
+											{
+												ACTION_CATEGORY_LABELS[
+													card.category
+												]
+											}
+										</span>
 										<h3>{card.title}</h3>
 										<p>Not available for this media.</p>
 										<button type="button" disabled>
@@ -120,29 +139,34 @@ export function ActionStageView({
 							</SwiperSlide>
 						);
 					})}
-					{PLACEHOLDER_ACTIONS.map(([title, reason], index) => {
-						const slideIndex = index + AVAILABLE_ACTIONS.length;
-						const isNonActiveSlide =
-							!isActiveStage || actionSlide !== slideIndex;
-						return (
-							<SwiperSlide
-								key={title}
-								aria-hidden={isNonActiveSlide}
-								inert={isNonActiveSlide}
-							>
-								<article
-									className="action-card unavailable-card"
-									aria-label={`${title}, unavailable`}
+					{PLACEHOLDER_ACTIONS.map(
+						([title, reason, category], index) => {
+							const slideIndex = index + AVAILABLE_ACTIONS.length;
+							const isNonActiveSlide =
+								!isActiveStage || actionSlide !== slideIndex;
+							return (
+								<SwiperSlide
+									key={title}
+									aria-hidden={isNonActiveSlide}
+									inert={isNonActiveSlide}
 								>
-									<h3>{title}</h3>
-									<p>{reason}</p>
-									<button type="button" disabled>
-										Not available, yet!
-									</button>
-								</article>
-							</SwiperSlide>
-						);
-					})}
+									<article
+										className={`action-card action-card--${category} unavailable-card`}
+										aria-label={`${title}, unavailable`}
+									>
+										<span className="action-category-badge">
+											{ACTION_CATEGORY_LABELS[category]}
+										</span>
+										<h3>{title}</h3>
+										<p>{reason}</p>
+										<button type="button" disabled>
+											Not available, yet!
+										</button>
+									</article>
+								</SwiperSlide>
+							);
+						},
+					)}
 				</Swiper>
 				<button
 					type="button"

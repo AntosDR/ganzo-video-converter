@@ -12,6 +12,8 @@ export interface AudioReplaceSettingsFormProps {
 	audioFileName: string;
 	/** Whether the source video contains an audio track that can be mixed. */
 	hasSourceAudio: boolean;
+	/** Known duration of the source video in seconds, or `null` if unavailable. */
+	maxDuration: number | null;
 	/** Per-field validation messages shown inline under affected controls. */
 	errors: AudioReplaceSettingsErrors;
 	/** Opens the native picker for a secondary audio file. */
@@ -28,6 +30,7 @@ export function AudioReplaceSettingsForm({
 	settings,
 	audioFileName,
 	hasSourceAudio,
+	maxDuration,
 	errors,
 	onSelectAudioFile,
 	onChange,
@@ -35,6 +38,11 @@ export function AudioReplaceSettingsForm({
 	return (
 		<fieldset className="frame-settings">
 			<legend>Audio replacement settings</legend>
+			{maxDuration != null && (
+				<p className="settings-hint">
+					Video duration: {maxDuration.toFixed(1)}s
+				</p>
+			)}
 			<div className="settings-field">
 				<span className="field-label">Audio file</span>
 				<div className="button-row">
@@ -101,6 +109,7 @@ export function AudioReplaceSettingsForm({
 					id="audio-offset"
 					type="number"
 					min="0"
+					max={maxDuration ?? undefined}
 					step="0.1"
 					aria-invalid={Boolean(errors.offsetSeconds)}
 					aria-describedby={

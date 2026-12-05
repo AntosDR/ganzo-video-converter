@@ -14,6 +14,10 @@ import type {
 	FrameSettings,
 	MediaDescriptor,
 	StartExtractionRequest,
+	VideoCompressSettings,
+	VideoResizeSettings,
+	VideoTranscodeSettings,
+	VideoTrimSettings,
 } from '../shared/media-contract';
 import { AppOverlay } from './components/common/AppOverlay';
 import { ConfirmAbortDialog } from './components/common/ConfirmAbortDialog';
@@ -28,6 +32,10 @@ import {
 	frameSettingsError,
 	isEditableTarget,
 	isNonNavigationTarget,
+	videoCompressSettingsError,
+	videoResizeSettingsError,
+	videoTranscodeSettingsError,
+	videoTrimSettingsError,
 } from './utils/media-workflow';
 import './App.css';
 
@@ -40,6 +48,28 @@ const DEFAULT_AUDIO_EXTRACT_SETTINGS: AudioExtractSettings = {
 const DEFAULT_AUDIO_REPLACE_SETTINGS: AudioReplaceSettings = {
 	audioPath: '',
 	mode: 'replace',
+};
+
+const DEFAULT_VIDEO_TRANSCODE_SETTINGS: VideoTranscodeSettings = {
+	container: 'mp4',
+	videoCodec: 'libx264',
+	crf: 23,
+};
+
+const DEFAULT_VIDEO_TRIM_SETTINGS: VideoTrimSettings = {
+	startSeconds: 0,
+	losslessCopy: true,
+};
+
+const DEFAULT_VIDEO_RESIZE_SETTINGS: VideoResizeSettings = {
+	mode: 'resize',
+	width: 1280,
+	aspectRatio: '16:9',
+};
+
+const DEFAULT_VIDEO_COMPRESS_SETTINGS: VideoCompressSettings = {
+	mode: 'preset',
+	preset: 'balanced',
 };
 
 const DEFAULT_FRAME_SETTINGS: FrameSettings = {
@@ -80,24 +110,42 @@ export default function App() {
 	const [audioReplaceSettings, setAudioReplaceSettings] =
 		useState<AudioReplaceSettings>(DEFAULT_AUDIO_REPLACE_SETTINGS);
 	const [secondaryAudioName, setSecondaryAudioName] = useState('');
+	const [videoTranscodeSettings, setVideoTranscodeSettings] =
+		useState<VideoTranscodeSettings>(DEFAULT_VIDEO_TRANSCODE_SETTINGS);
+	const [videoTrimSettings, setVideoTrimSettings] =
+		useState<VideoTrimSettings>(DEFAULT_VIDEO_TRIM_SETTINGS);
+	const [videoResizeSettings, setVideoResizeSettings] =
+		useState<VideoResizeSettings>(DEFAULT_VIDEO_RESIZE_SETTINGS);
+	const [videoCompressSettings, setVideoCompressSettings] =
+		useState<VideoCompressSettings>(DEFAULT_VIDEO_COMPRESS_SETTINGS);
 	const [frameSettings, setFrameSettings] = useState<FrameSettings>(
 		DEFAULT_FRAME_SETTINGS,
 	);
 
-	const settingsErrors = frameSettingsError(
-		frameSettings,
-		media?.durationSeconds ?? null,
-	);
+	const duration = media?.durationSeconds ?? null;
+	const settingsErrors = frameSettingsError(frameSettings, duration);
 	const audioReplaceErrors = audioReplaceSettingsError(
 		audioReplaceSettings,
 		media?.audioCodec != null,
 	);
-	const hasFrameError = Object.values(settingsErrors).some(Boolean);
-	const hasAudioReplaceError =
-		Object.values(audioReplaceErrors).some(Boolean);
+	const videoTranscodeErrors = videoTranscodeSettingsError(
+		videoTranscodeSettings,
+	);
+	const videoTrimErrors = videoTrimSettingsError(videoTrimSettings, duration);
+	const videoResizeErrors = videoResizeSettingsError(videoResizeSettings);
+	const videoCompressErrors = videoCompressSettingsError(
+		videoCompressSettings,
+		duration,
+	);
+	const hasErrors = (errors: Record<string, string | undefined>) =>
+		Object.values(errors).some(Boolean);
 	const hasSettingsError =
-		(action === 'frames' && hasFrameError) ||
-		(action === 'audio-replace' && hasAudioReplaceError);
+		(action === 'frames' && hasErrors(settingsErrors)) ||
+		(action === 'audio-replace' && hasErrors(audioReplaceErrors)) ||
+		(action === 'video-transcode' && hasErrors(videoTranscodeErrors)) ||
+		(action === 'video-trim' && hasErrors(videoTrimErrors)) ||
+		(action === 'video-resize' && hasErrors(videoResizeErrors)) ||
+		(action === 'video-compress' && hasErrors(videoCompressErrors));
 	const jobBusy = jobState === 'running' || jobState === 'cancelling';
 	const canSwipeForward =
 		!jobBusy &&
@@ -293,6 +341,10 @@ export default function App() {
 		setAudioExtractSettings(DEFAULT_AUDIO_EXTRACT_SETTINGS);
 		setAudioReplaceSettings(DEFAULT_AUDIO_REPLACE_SETTINGS);
 		setSecondaryAudioName('');
+		setVideoTranscodeSettings(DEFAULT_VIDEO_TRANSCODE_SETTINGS);
+		setVideoTrimSettings(DEFAULT_VIDEO_TRIM_SETTINGS);
+		setVideoResizeSettings(DEFAULT_VIDEO_RESIZE_SETTINGS);
+		setVideoCompressSettings(DEFAULT_VIDEO_COMPRESS_SETTINGS);
 		setFrameSettings(DEFAULT_FRAME_SETTINGS);
 		resetJob();
 		setError('');
@@ -345,6 +397,20 @@ export default function App() {
 		setAudioExtractSettings(next);
 	};
 
+	/** Updates video transcode settings and clears any stale output path when container changes. */
+	const handleVideoTranscodeSettingsChange = (
+		next: VideoTranscodeSettings,
+	) => {
+		if (
+			next.container !== videoTranscodeSettings.container &&
+			destination
+		) {
+			setDestination('');
+			setJobId('');
+		}
+		setVideoTranscodeSettings(next);
+	};
+
 	/** Opens the native picker for a secondary audio file to replace or mix. */
 	const selectAudioFile = async () => {
 		setError('');
@@ -381,6 +447,14 @@ export default function App() {
 				return 'audio-mute';
 			case 'cover':
 				return 'cover-jpg';
+			case 'video-transcode':
+				return 'video-transcode';
+			case 'video-trim':
+				return 'video-trim';
+			case 'video-resize':
+				return 'video-resize';
+			case 'video-compress':
+				return 'video-compress';
 			case 'frames':
 				return 'frames-jpg';
 		}
@@ -399,6 +473,10 @@ export default function App() {
 				format:
 					action === 'audio'
 						? audioExtractSettings.format
+						: undefined,
+				container:
+					action === 'video-transcode'
+						? videoTranscodeSettings.container
 						: undefined,
 			});
 			if (selectedPath) {
@@ -420,6 +498,61 @@ export default function App() {
 		}
 	};
 
+	/** Builds the typed IPC start request for the active workflow action. */
+	const buildStartRequest = (
+		currentAction: Action,
+		currentJobId: string,
+	): StartExtractionRequest => {
+		switch (currentAction) {
+			case 'audio':
+				return {
+					jobId: currentJobId,
+					kind: 'audio-extract',
+					settings: audioExtractSettings,
+				};
+			case 'audio-replace':
+				return {
+					jobId: currentJobId,
+					kind: 'audio-replace',
+					settings: audioReplaceSettings,
+				};
+			case 'audio-mute':
+				return { jobId: currentJobId, kind: 'audio-mute' };
+			case 'cover':
+				return { jobId: currentJobId, kind: 'cover-jpg' };
+			case 'video-transcode':
+				return {
+					jobId: currentJobId,
+					kind: 'video-transcode',
+					settings: videoTranscodeSettings,
+				};
+			case 'video-trim':
+				return {
+					jobId: currentJobId,
+					kind: 'video-trim',
+					settings: videoTrimSettings,
+				};
+			case 'video-resize':
+				return {
+					jobId: currentJobId,
+					kind: 'video-resize',
+					settings: videoResizeSettings,
+				};
+			case 'video-compress':
+				return {
+					jobId: currentJobId,
+					kind: 'video-compress',
+					settings: videoCompressSettings,
+				};
+			case 'frames':
+				return {
+					jobId: currentJobId,
+					kind: 'frames-jpg',
+					settings: frameSettings,
+				};
+		}
+	};
+
 	/** Starts the configured extraction and handles its terminal result. */
 	const startExtraction = async () => {
 		if (
@@ -437,29 +570,9 @@ export default function App() {
 		progressAnnouncementRef.current = { percent: 0, time: Date.now() };
 		setAnnouncement('Extraction started.');
 		try {
-			const request: StartExtractionRequest =
-				action === 'audio'
-					? {
-							jobId,
-							kind: 'audio-extract',
-							settings: audioExtractSettings,
-						}
-					: action === 'audio-replace'
-						? {
-								jobId,
-								kind: 'audio-replace',
-								settings: audioReplaceSettings,
-							}
-						: action === 'audio-mute'
-							? { jobId, kind: 'audio-mute' }
-							: action === 'cover'
-								? { jobId, kind: 'cover-jpg' }
-								: {
-										jobId,
-										kind: 'frames-jpg',
-										settings: frameSettings,
-									};
-			const result = await window.mediaApi.startExtraction(request);
+			const result = await window.mediaApi.startExtraction(
+				buildStartRequest(action, jobId),
+			);
 			if (result.status === 'cancelled') {
 				setJobState('cancelled');
 				setJobId('');
@@ -599,6 +712,14 @@ export default function App() {
 						audioReplaceSettings={audioReplaceSettings}
 						secondaryAudioName={secondaryAudioName}
 						audioReplaceErrors={audioReplaceErrors}
+						videoTranscodeSettings={videoTranscodeSettings}
+						videoTranscodeErrors={videoTranscodeErrors}
+						videoTrimSettings={videoTrimSettings}
+						videoTrimErrors={videoTrimErrors}
+						videoResizeSettings={videoResizeSettings}
+						videoResizeErrors={videoResizeErrors}
+						videoCompressSettings={videoCompressSettings}
+						videoCompressErrors={videoCompressErrors}
 						frameSettings={frameSettings}
 						settingsErrors={settingsErrors}
 						hasSettingsError={hasSettingsError}
@@ -616,6 +737,12 @@ export default function App() {
 						}
 						onChangeAudioReplaceSettings={setAudioReplaceSettings}
 						onSelectAudioFile={selectAudioFile}
+						onChangeVideoTranscodeSettings={
+							handleVideoTranscodeSettingsChange
+						}
+						onChangeVideoTrimSettings={setVideoTrimSettings}
+						onChangeVideoResizeSettings={setVideoResizeSettings}
+						onChangeVideoCompressSettings={setVideoCompressSettings}
 						onChangeFrameSettings={setFrameSettings}
 						onChooseOutput={chooseOutput}
 						onStartExtraction={startExtraction}

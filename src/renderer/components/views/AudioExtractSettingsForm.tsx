@@ -9,6 +9,10 @@ import type {
 export interface AudioExtractSettingsFormProps {
 	/** Current audio extraction parameters. */
 	settings: AudioExtractSettings;
+	/** Source audio codec, or `null` if unavailable. */
+	sourceAudioCodec: string | null;
+	/** Source audio bitrate, or `null` if unavailable. */
+	sourceAudioBitrate: string | null;
 	/** Updates the audio extraction settings object. */
 	onChange: (next: AudioExtractSettings) => void;
 }
@@ -20,6 +24,8 @@ const LOSSLESS_FORMATS = new Set<AudioFormat>(['wav', 'flac']);
  */
 export function AudioExtractSettingsForm({
 	settings,
+	sourceAudioCodec,
+	sourceAudioBitrate,
 	onChange,
 }: AudioExtractSettingsFormProps) {
 	const isLossless = LOSSLESS_FORMATS.has(settings.format);
@@ -27,6 +33,14 @@ export function AudioExtractSettingsForm({
 	return (
 		<fieldset className="frame-settings">
 			<legend>Audio extraction settings</legend>
+			{(sourceAudioCodec || sourceAudioBitrate) && (
+				<p className="settings-hint">
+					Source audio:{' '}
+					{[sourceAudioCodec, sourceAudioBitrate]
+						.filter(Boolean)
+						.join(' · ')}
+				</p>
+			)}
 			<div className="settings-field">
 				<label htmlFor="audio-format">Format</label>
 				<select

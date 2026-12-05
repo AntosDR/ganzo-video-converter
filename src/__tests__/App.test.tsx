@@ -120,6 +120,7 @@ const media = {
 	audioCodec: 'aac',
 	audioBitrate: '192 kb/s',
 	hasCover: false,
+	fileSizeBytes: 25 * 1024 * 1024,
 };
 
 const mediaApi = {
@@ -258,10 +259,10 @@ describe('App', () => {
 		).not.toBeInTheDocument();
 
 		const dot1 = screen.getByRole('button', {
-			name: 'Action 1 of 7: Extract audio',
+			name: 'Action 1 of 10: Extract audio',
 		});
 		const dot2 = screen.getByRole('button', {
-			name: 'Action 2 of 7: Extract frames to JPG',
+			name: 'Action 2 of 10: Extract frames to JPG',
 		});
 		expect(dot1).toHaveAttribute('aria-current', 'true');
 
@@ -349,7 +350,7 @@ describe('App', () => {
 		await selectAndAcceptMedia();
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 3 of 7: Replace / mix audio',
+				name: 'Action 3 of 10: Replace / mix audio',
 			}),
 		);
 		selectAction('Replace / mix audio');
@@ -414,7 +415,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 2 of 7: Extract frames to JPG',
+				name: 'Action 2 of 10: Extract frames to JPG',
 			}),
 		);
 		const framesHeading = screen.getByRole('heading', {
@@ -428,7 +429,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 5 of 7: Extract cover',
+				name: 'Action 5 of 10: Extract cover',
 			}),
 		);
 		selectAction('Extract cover');
@@ -444,6 +445,88 @@ describe('App', () => {
 			jobId,
 			kind: 'cover-jpg',
 		});
+	});
+
+	it('configures and starts video transcode, trim, resize, and compress workflows', async () => {
+		mediaApi.chooseOutput.mockResolvedValue('/tmp/clip.webm');
+		mediaApi.startExtraction.mockResolvedValue({
+			status: 'success',
+			kind: 'video-transcode',
+			outputPath: '/tmp/clip.webm',
+		});
+
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 9 of 10: Convert format / transcode',
+			}),
+		);
+		selectAction('Convert format / transcode');
+		fireEvent.change(screen.getByLabelText('Container'), {
+			target: { value: 'webm' },
+		});
+		await chooseOutput('file');
+		const [{ jobId, kind, container }] =
+			mediaApi.chooseOutput.mock.calls[0];
+		expect(kind).toBe('video-transcode');
+		expect(container).toBe('webm');
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith({
+			jobId,
+			kind: 'video-transcode',
+			settings: {
+				container: 'webm',
+				videoCodec: 'libvpx-vp9',
+				crf: 23,
+			},
+		});
+	});
+
+	it('provides metadata-driven configuration helpers including dual trim slider and compression bitrate estimate', async () => {
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 6 of 10: Trim / cut clip',
+			}),
+		);
+		selectAction('Trim / cut clip');
+
+		expect(screen.getByText(/Video duration: 60\.0s/)).toBeInTheDocument();
+		const startSlider = screen.getByLabelText('Trim start slider');
+		const endSlider = screen.getByLabelText('Trim end slider');
+		fireEvent.change(startSlider, { target: { value: '10' } });
+		fireEvent.change(endSlider, { target: { value: '25' } });
+
+		expect(screen.getByLabelText('Start time (seconds)')).toHaveValue(10);
+		expect(screen.getByLabelText('End time (seconds)')).toHaveValue(25);
+		expect(screen.getByText(/Selected clip: 15\.0s/)).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 7 of 10: Compress / optimize',
+			}),
+		);
+		selectAction('Compress / optimize');
+
+		expect(screen.getByText(/Original size: 25\.0 MB/)).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText('Compression mode'), {
+			target: { value: 'targetSize' },
+		});
+		fireEvent.change(screen.getByLabelText('Target size (MB)'), {
+			target: { value: '10' },
+		});
+		expect(
+			screen.getByText(/Estimated video bitrate: ~1237 kb\/s/),
+		).toBeInTheDocument();
 	});
 
 	it('blocks invalid JPG settings and requires a sampling value', async () => {

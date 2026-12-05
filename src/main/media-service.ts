@@ -8,12 +8,19 @@ import {
 	AudioFormat,
 	AudioReplaceSettings,
 	AudioSampleRate,
+	CropAspectRatio,
 	ExtractionKind,
 	ExtractionResult,
 	FrameSettings,
 	MediaDescriptor,
 	SelectedAudioFile,
 	StartExtractionRequest,
+	VideoCodecOption,
+	VideoCompressSettings,
+	VideoContainer,
+	VideoResizeSettings,
+	VideoTranscodeSettings,
+	VideoTrimSettings,
 } from '../shared/media-contract';
 
 const VIDEO_EXTENSIONS = new Set([
@@ -120,6 +127,57 @@ const AUDIO_FORMAT_INFO: Record<
 const VALID_BITRATES = new Set<AudioBitrate>(['128k', '192k', '256k', '320k']);
 const VALID_SAMPLE_RATES = new Set<AudioSampleRate>([44100, 48000]);
 
+const VIDEO_CONTAINER_INFO: Record<
+	VideoContainer,
+	{
+		label: string;
+		defaultCodec: VideoCodecOption | null;
+		allowedCodecs: Set<VideoCodecOption>;
+		audioCodec: string | null;
+	}
+> = {
+	mp4: {
+		label: 'MP4 video',
+		defaultCodec: 'libx264',
+		allowedCodecs: new Set(['libx264', 'libx265']),
+		audioCodec: 'aac',
+	},
+	mkv: {
+		label: 'MKV video',
+		defaultCodec: 'libx264',
+		allowedCodecs: new Set(['libx264', 'libx265', 'libvpx', 'libvpx-vp9']),
+		audioCodec: 'aac',
+	},
+	mov: {
+		label: 'MOV video',
+		defaultCodec: 'libx264',
+		allowedCodecs: new Set(['libx264', 'libx265']),
+		audioCodec: 'aac',
+	},
+	webm: {
+		label: 'WebM video',
+		defaultCodec: 'libvpx-vp9',
+		allowedCodecs: new Set(['libvpx', 'libvpx-vp9']),
+		audioCodec: 'libopus',
+	},
+	gif: {
+		label: 'Animated GIF',
+		defaultCodec: null,
+		allowedCodecs: new Set(),
+		audioCodec: null,
+	},
+};
+
+const CROP_ASPECT_RATIOS: Record<
+	Exclude<CropAspectRatio, 'custom'>,
+	[number, number]
+> = {
+	'16:9': [16, 9],
+	'4:3': [4, 3],
+	'1:1': [1, 1],
+	'9:16': [9, 16],
+};
+
 type Job = {
 	id: string;
 	sender: WebContents;
@@ -184,6 +242,162 @@ export function validateAudioReplaceSettings(
 		(!Number.isFinite(settings.offsetSeconds) || settings.offsetSeconds < 0)
 	)
 		return 'Audio offset must be zero or a positive number.';
+	return null;
+}
+
+/**
+ * Validates video transcoding settings against supported containers, codecs, resolution, and quality.
+ *
+ * @returns A user-facing validation message, or `null` when the settings are valid.
+ */
+export function validateVideoTranscodeSettings(
+	settings: VideoTranscodeSettings | undefined,
+): string | null {
+	if (
+		!settings ||
+		!settings.container ||
+		!(settings.container in VIDEO_CONTAINER_INFO)
+	)
+		return 'Choose a valid output container.';
+	const info = VIDEO_CONTAINER_INFO[settings.container];
+	if (
+		settings.videoCodec != null &&
+		settings.container !== 'gif' &&
+		!info.allowedCodecs.has(settings.videoCodec)
+	)
+		return `Codec "${settings.videoCodec}" is not supported for ${settings.container.toUpperCase()}.`;
+	if (
+		settings.resolution &&
+		!/^[1-9]\d{1,4}x[1-9]\d{1,4}$/i.test(settings.resolution)
+	)
+		return 'Resolution must use WIDTHxHEIGHT, for example 1280x720.';
+	if (
+		settings.crf != null &&
+		(!Number.isFinite(settings.crf) ||
+			settings.crf < 0 ||
+			settings.crf > 51)
+	)
+		return 'CRF must be between 0 and 51.';
+	if (
+		settings.videoBitrate &&
+		!/^[1-9]\d*[kKmM]?$/.test(settings.videoBitrate)
+	)
+		return 'Video bitrate must be a positive rate, for example 2500k.';
+	return null;
+}
+
+/**
+ * Validates video trim settings against start/end times and known media duration.
+ *
+ * @returns A user-facing validation message, or `null` when the settings are valid.
+ */
+export function validateVideoTrimSettings(
+	settings: VideoTrimSettings | undefined,
+	mediaDuration?: number | null,
+): string | null {
+	if (!settings) return 'Trim settings are required.';
+	const start = settings.startSeconds ?? 0;
+	if (!Number.isFinite(start) || start < 0)
+		return 'Start time must be zero or a positive number.';
+	if (mediaDuration != null && start >= mediaDuration)
+		return 'Start time must be shorter than the media duration.';
+	if (settings.endSeconds != null) {
+		if (
+			!Number.isFinite(settings.endSeconds) ||
+			settings.endSeconds <= start
+		)
+			return 'End time must be greater than start time.';
+		if (mediaDuration != null && settings.endSeconds > mediaDuration)
+			return 'End time cannot exceed the media duration.';
+	}
+	return null;
+}
+
+/**
+ * Validates video resize or crop settings.
+ *
+ * @returns A user-facing validation message, or `null` when the settings are valid.
+ */
+export function validateVideoResizeSettings(
+	settings: VideoResizeSettings | undefined,
+): string | null {
+	if (!settings || (settings.mode !== 'resize' && settings.mode !== 'crop'))
+		return 'Choose resize or crop mode.';
+	if (settings.mode === 'resize') {
+		if (settings.width == null && settings.height == null)
+			return 'Specify at least width or height.';
+		if (
+			settings.width != null &&
+			(!Number.isInteger(settings.width) ||
+				settings.width < 16 ||
+				settings.width > 16384)
+		)
+			return 'Width must be an integer between 16 and 16384.';
+		if (
+			settings.height != null &&
+			(!Number.isInteger(settings.height) ||
+				settings.height < 16 ||
+				settings.height > 16384)
+		)
+			return 'Height must be an integer between 16 and 16384.';
+		return null;
+	}
+	const ratio = settings.aspectRatio ?? '16:9';
+	if (ratio !== 'custom' && !(ratio in CROP_ASPECT_RATIOS))
+		return 'Choose a valid crop aspect ratio.';
+	if (ratio === 'custom') {
+		if (
+			settings.cropWidth == null ||
+			!Number.isInteger(settings.cropWidth) ||
+			settings.cropWidth < 16 ||
+			settings.cropHeight == null ||
+			!Number.isInteger(settings.cropHeight) ||
+			settings.cropHeight < 16
+		)
+			return 'Custom crop width and height must be at least 16 pixels.';
+		if (
+			(settings.cropX != null &&
+				(!Number.isInteger(settings.cropX) || settings.cropX < 0)) ||
+			(settings.cropY != null &&
+				(!Number.isInteger(settings.cropY) || settings.cropY < 0))
+		)
+			return 'Crop X and Y offsets must be zero or positive integers.';
+	}
+	return null;
+}
+
+/**
+ * Validates video compression settings against quality presets or target file size.
+ *
+ * @returns A user-facing validation message, or `null` when the settings are valid.
+ */
+export function validateVideoCompressSettings(
+	settings: VideoCompressSettings | undefined,
+	mediaDuration?: number | null,
+): string | null {
+	if (
+		!settings ||
+		(settings.mode !== 'preset' && settings.mode !== 'targetSize')
+	)
+		return 'Choose a compression mode.';
+	if (settings.mode === 'preset') {
+		if (
+			settings.preset &&
+			settings.preset !== 'high' &&
+			settings.preset !== 'balanced' &&
+			settings.preset !== 'compact'
+		)
+			return 'Choose a valid compression preset.';
+		return null;
+	}
+	if (
+		settings.targetSizeMb == null ||
+		!Number.isFinite(settings.targetSizeMb) ||
+		settings.targetSizeMb <= 0
+	)
+		return 'Target size must be a positive number in MB.';
+	if (mediaDuration == null || mediaDuration <= 0)
+		return 'Target size compression requires a known media duration.';
 	return null;
 }
 
@@ -293,6 +507,7 @@ export class MediaService {
 				'The selected file does not exist or is not readable.',
 			);
 		}
+		const fileSizeBytes = fs.statSync(filePath).size;
 
 		const output = await this.runInspection(filePath);
 		if (!output.ok)
@@ -332,6 +547,7 @@ export class MediaService {
 			audioCodec: audioLine?.[1] ?? null,
 			audioBitrate: bitrateMatch?.[1]?.replace(/\s+/g, ' ') ?? null,
 			hasCover,
+			fileSizeBytes,
 		};
 		this.selected = { path: filePath, metadata: descriptor };
 		this.pendingDestination = null;
@@ -420,6 +636,7 @@ export class MediaService {
 		jobId: string,
 		kind: ExtractionKind,
 		format: AudioFormat = 'mp3',
+		container: VideoContainer = 'mp4',
 	): Promise<string | null> {
 		if (!this.selected)
 			throw new Error(
@@ -432,6 +649,10 @@ export class MediaService {
 			kind !== 'audio-replace' &&
 			kind !== 'audio-mute' &&
 			kind !== 'cover-jpg' &&
+			kind !== 'video-transcode' &&
+			kind !== 'video-trim' &&
+			kind !== 'video-resize' &&
+			kind !== 'video-compress' &&
 			kind !== 'frames-jpg'
 		)
 			throw new Error('Unsupported output type.');
@@ -458,11 +679,39 @@ export class MediaService {
 					`${selectedPath.name}.${ext}`,
 				);
 			}
-		} else if (kind === 'audio-replace' || kind === 'audio-mute') {
+		} else if (kind === 'video-transcode') {
+			const ext = container in VIDEO_CONTAINER_INFO ? container : 'mp4';
+			const info = VIDEO_CONTAINER_INFO[ext];
+			const picked = await dialog.showSaveDialog(window, {
+				title: `Choose ${ext.toUpperCase()} destination`,
+				defaultPath: `${baseName}.${ext}`,
+				filters: [{ name: info.label, extensions: [ext] }],
+			});
+			if (!picked.canceled && picked.filePath) {
+				const selectedPath = path.parse(picked.filePath);
+				destination = path.join(
+					selectedPath.dir,
+					`${selectedPath.name}.${ext}`,
+				);
+			}
+		} else if (
+			kind === 'audio-replace' ||
+			kind === 'audio-mute' ||
+			kind === 'video-trim' ||
+			kind === 'video-resize' ||
+			kind === 'video-compress'
+		) {
 			const ext =
 				path.extname(this.selected.path).slice(1).toLowerCase() ||
 				'mp4';
-			const suffix = kind === 'audio-mute' ? 'muted' : 'audio';
+			const suffixMap: Record<string, string> = {
+				'audio-mute': 'muted',
+				'audio-replace': 'audio',
+				'video-trim': 'trimmed',
+				'video-resize': 'resized',
+				'video-compress': 'compressed',
+			};
+			const suffix = suffixMap[kind] ?? 'output';
 			const picked = await dialog.showSaveDialog(window, {
 				title:
 					kind === 'audio-mute'
@@ -573,6 +822,28 @@ export class MediaService {
 				if (!meta.hasCover)
 					return 'The selected media does not contain cover art.';
 				return null;
+			case 'video-transcode':
+				if (meta.videoCodec == null)
+					return 'Transcoding requires a video stream.';
+				return validateVideoTranscodeSettings(request.settings);
+			case 'video-trim':
+				if (meta.videoCodec == null)
+					return 'Trimming requires a video stream.';
+				return validateVideoTrimSettings(
+					request.settings,
+					meta.durationSeconds,
+				);
+			case 'video-resize':
+				if (meta.videoCodec == null)
+					return 'Resizing or cropping requires a video stream.';
+				return validateVideoResizeSettings(request.settings);
+			case 'video-compress':
+				if (meta.videoCodec == null)
+					return 'Compressing requires a video stream.';
+				return validateVideoCompressSettings(
+					request.settings,
+					meta.durationSeconds,
+				);
 			case 'frames-jpg':
 				return validateFrameSettings(
 					request.settings,
@@ -615,6 +886,14 @@ export class MediaService {
 					'2',
 					destination,
 				];
+			case 'video-transcode':
+				return this.videoTranscodeArgs(destination, request.settings);
+			case 'video-trim':
+				return this.videoTrimArgs(destination, request.settings);
+			case 'video-resize':
+				return this.videoResizeArgs(destination, request.settings);
+			case 'video-compress':
+				return this.videoCompressArgs(destination, request.settings);
 			case 'frames-jpg':
 				return this.frameArgs(destination, request.settings);
 		}
@@ -835,6 +1114,138 @@ export class MediaService {
 			'copy',
 			destination,
 		);
+		return args;
+	}
+
+	/** Builds FFmpeg arguments for transcoding a video to another container or codec. */
+	private videoTranscodeArgs(
+		destination: string,
+		settings: VideoTranscodeSettings,
+	): string[] {
+		const args = ['-hide_banner', '-y', '-i', this.selected!.path];
+		const info = VIDEO_CONTAINER_INFO[settings.container];
+
+		if (settings.container === 'gif') {
+			const filters = ['fps=12'];
+			if (settings.resolution) {
+				filters.push(
+					`scale=${settings.resolution.replace('x', ':')}:flags=lanczos`,
+				);
+			}
+			args.push('-vf', filters.join(','), '-an', destination);
+			return args;
+		}
+
+		const codec =
+			settings.videoCodec && info.allowedCodecs.has(settings.videoCodec)
+				? settings.videoCodec
+				: info.defaultCodec!;
+		args.push('-c:v', codec);
+
+		if (settings.resolution) {
+			args.push('-vf', `scale=${settings.resolution.replace('x', ':')}`);
+		}
+		if (settings.videoBitrate) {
+			args.push('-b:v', settings.videoBitrate);
+		} else {
+			const crf = settings.crf ?? 23;
+			args.push('-crf', String(crf));
+			if (codec === 'libvpx-vp9') {
+				args.push('-b:v', '0');
+			}
+		}
+		if (info.audioCodec) {
+			args.push('-c:a', info.audioCodec);
+		}
+		args.push(destination);
+		return args;
+	}
+
+	/** Builds FFmpeg arguments for trimming a video time range. */
+	private videoTrimArgs(
+		destination: string,
+		settings: VideoTrimSettings,
+	): string[] {
+		const start = settings.startSeconds ?? 0;
+		const args = ['-hide_banner', '-y'];
+		if (start > 0) {
+			args.push('-ss', String(start));
+		}
+		args.push('-i', this.selected!.path);
+		if (settings.endSeconds != null) {
+			args.push('-t', String(settings.endSeconds - start));
+		}
+		if (settings.losslessCopy !== false) {
+			args.push('-c', 'copy');
+		}
+		args.push(destination);
+		return args;
+	}
+
+	/** Builds FFmpeg arguments for resizing or cropping a video. */
+	private videoResizeArgs(
+		destination: string,
+		settings: VideoResizeSettings,
+	): string[] {
+		const args = ['-hide_banner', '-y', '-i', this.selected!.path];
+		let filter: string;
+		if (settings.mode === 'resize') {
+			const w = settings.width ?? -2;
+			const h = settings.height ?? -2;
+			filter = `scale=${w}:${h}`;
+		} else if (settings.aspectRatio && settings.aspectRatio !== 'custom') {
+			const [rw, rh] = CROP_ASPECT_RATIOS[settings.aspectRatio];
+			filter = `crop='min(iw,ih*${rw}/${rh})':'min(ih,iw*${rh}/${rw})'`;
+		} else {
+			const cw = settings.cropWidth!;
+			const ch = settings.cropHeight!;
+			const cx = settings.cropX ?? 0;
+			const cy = settings.cropY ?? 0;
+			filter = `crop=${cw}:${ch}:${cx}:${cy}`;
+		}
+		args.push('-vf', filter, '-c:a', 'copy', destination);
+		return args;
+	}
+
+	/** Builds FFmpeg arguments for compressing a video by preset or target file size. */
+	private videoCompressArgs(
+		destination: string,
+		settings: VideoCompressSettings,
+	): string[] {
+		const args = ['-hide_banner', '-y', '-i', this.selected!.path];
+		const ext = path.extname(destination).slice(1).toLowerCase();
+		const isWebm = ext === 'webm';
+		args.push('-c:v', isWebm ? 'libvpx-vp9' : 'libx264');
+
+		if (settings.mode === 'preset') {
+			const crfMap = { high: 20, balanced: 24, compact: 28 } as const;
+			const crf = crfMap[settings.preset ?? 'balanced'];
+			args.push('-crf', String(crf));
+			if (isWebm) {
+				args.push('-b:v', '0');
+			} else {
+				args.push('-preset', 'medium');
+			}
+			args.push('-c:a', isWebm ? 'libopus' : 'aac', '-b:a', '128k');
+		} else {
+			const duration = this.selected!.metadata.durationSeconds!;
+			const audioKbps = 128;
+			const totalKbps = (settings.targetSizeMb! * 8192) / duration;
+			const videoKbps = Math.max(100, Math.floor(totalKbps - audioKbps));
+			args.push(
+				'-b:v',
+				`${videoKbps}k`,
+				'-maxrate',
+				`${Math.round(videoKbps * 1.5)}k`,
+				'-bufsize',
+				`${videoKbps * 2}k`,
+				'-c:a',
+				isWebm ? 'libopus' : 'aac',
+				'-b:a',
+				`${audioKbps}k`,
+			);
+		}
+		args.push(destination);
 		return args;
 	}
 

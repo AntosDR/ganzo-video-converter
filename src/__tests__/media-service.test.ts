@@ -8,6 +8,10 @@ import {
 	validateAudioExtractSettings,
 	validateAudioReplaceSettings,
 	validateFrameSettings,
+	validateVideoCompressSettings,
+	validateVideoResizeSettings,
+	validateVideoTranscodeSettings,
+	validateVideoTrimSettings,
 } from '../main/media-service';
 
 jest.mock('electron', () => ({
@@ -202,6 +206,73 @@ describe('MediaService validation', () => {
 			status: 'error',
 			message: 'The selected media does not contain cover art.',
 		});
+	});
+
+	it('validates video transcode, trim, resize, and compress settings', () => {
+		expect(
+			validateVideoTranscodeSettings({
+				container: 'webm',
+				videoCodec: 'libvpx-vp9',
+				resolution: '1280x720',
+				crf: 28,
+			}),
+		).toBeNull();
+		expect(
+			validateVideoTranscodeSettings({
+				container: 'mp4',
+				videoCodec: 'libvpx-vp9',
+			}),
+		).toMatch(/not supported/i);
+
+		expect(
+			validateVideoTrimSettings({ startSeconds: 2, endSeconds: 8 }, 10),
+		).toBeNull();
+		expect(
+			validateVideoTrimSettings({ startSeconds: 8, endSeconds: 5 }, 10),
+		).toMatch(/greater than start time/i);
+
+		expect(
+			validateVideoResizeSettings({ mode: 'resize', width: 1280 }),
+		).toBeNull();
+		expect(validateVideoResizeSettings({ mode: 'resize' })).toMatch(
+			/at least width or height/i,
+		);
+
+		expect(
+			validateVideoCompressSettings(
+				{ mode: 'targetSize', targetSizeMb: 10 },
+				30,
+			),
+		).toBeNull();
+		expect(
+			validateVideoCompressSettings(
+				{ mode: 'targetSize', targetSizeMb: 10 },
+				null,
+			),
+		).toMatch(/known media duration/i);
+	});
+
+	it('chooses container-specific destination for video transcode jobs', async () => {
+		const service = new MediaService('/fake/ffmpeg');
+		Object.assign(service, {
+			selected: {
+				path: '/media/clip.mp4',
+				metadata: { path: '/media/clip.mp4', videoCodec: 'h264' },
+			},
+		});
+		(dialog.showSaveDialog as jest.Mock).mockResolvedValue({
+			canceled: false,
+			filePath: '/out/clip.mp4',
+		});
+
+		const destination = await service.chooseOutput(
+			{} as BrowserWindow,
+			'job-trans1',
+			'video-transcode',
+			undefined,
+			'webm',
+		);
+		expect(destination).toBe(path.join('/out', 'clip.webm'));
 	});
 
 	it('requires matching JPEG destinations and rejects JPG settings before start', async () => {

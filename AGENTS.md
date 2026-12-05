@@ -2,7 +2,9 @@
 
 ## Project
 
-Ganzo Video Converter is an Electron desktop app built with React and TypeScript. The application source is under `src/`. Current extraction features are MP3 audio and JPG video frames.
+Ganzo Video Converter is an Electron desktop app built with React and TypeScript. The application source is under `src/`.
+
+Its core goal is to make everyday media operations immediate for users who would otherwise be discouraged by heavy paid suites or overly complex free tools. In the horizontal action carousel and UX design, prioritize immediate everyday tasks (such as trimming clips, extracting/muting/replacing audio, extracting cover art or frames, and compressing video) ahead of more complex technical operations (such as container/codec transcoding or subtitle burning).
 
 ## Code and architecture
 
