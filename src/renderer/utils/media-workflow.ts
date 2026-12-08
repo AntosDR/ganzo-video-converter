@@ -4,8 +4,10 @@ import type {
 	MediaDescriptor,
 	VideoCompressSettings,
 	VideoResizeSettings,
+	VideoSubtitlesSettings,
 	VideoTranscodeSettings,
 	VideoTrimSettings,
+	VideoWatermarkSettings,
 } from '../../shared/media-contract';
 import type {
 	Action,
@@ -15,8 +17,10 @@ import type {
 	FrameSettingsErrors,
 	VideoCompressSettingsErrors,
 	VideoResizeSettingsErrors,
+	VideoSubtitlesSettingsErrors,
 	VideoTranscodeSettingsErrors,
 	VideoTrimSettingsErrors,
+	VideoWatermarkSettingsErrors,
 } from '../types/workflow';
 
 /** Display labels for the three vertical workflow stages. */
@@ -37,8 +41,8 @@ export const AVAILABLE_ACTIONS: AvailableActionCard[] = [
 	},
 	{
 		key: 'frames',
-		title: 'Extract frames to JPG',
-		text: 'Create numbered JPG frames in a chosen folder.',
+		title: 'Extract frames',
+		text: 'Create numbered JPG, PNG, or WebP frames in a chosen folder.',
 		mediaTarget: 'video',
 		category: 'frames',
 	},
@@ -91,12 +95,24 @@ export const AVAILABLE_ACTIONS: AvailableActionCard[] = [
 		mediaTarget: 'video',
 		category: 'video',
 	},
+	{
+		key: 'video-watermark',
+		title: 'Add watermark',
+		text: 'Overlay an image or text watermark with position and opacity.',
+		mediaTarget: 'video',
+		category: 'overlays',
+	},
+	{
+		key: 'video-subtitles',
+		title: 'Burn / add subtitles',
+		text: 'Burn .srt / .ass subtitles into video or embed as a soft track.',
+		mediaTarget: 'video',
+		category: 'overlays',
+	},
 ];
 
 /** Upcoming actions shown as disabled placeholders in the action carousel. */
-export const PLACEHOLDER_ACTIONS: Array<[string, string, ActionCategory]> = [
-	['Add watermark', 'Not available yet', 'overlays'],
-];
+export const PLACEHOLDER_ACTIONS: Array<[string, string, ActionCategory]> = [];
 
 /** Display labels for roadmap capability groups. */
 export const ACTION_CATEGORY_LABELS: Record<ActionCategory, string> = {
@@ -130,6 +146,8 @@ export const isActionAvailable = (
 		case 'video-trim':
 		case 'video-resize':
 		case 'video-compress':
+		case 'video-watermark':
+		case 'video-subtitles':
 		case 'frames':
 			return media.videoCodec != null;
 	}
@@ -396,6 +414,63 @@ export const videoCompressSettingsError = (
 			errors.targetSizeMb =
 				'Target size compression requires a known media duration.';
 		}
+	}
+	return errors;
+};
+
+/** Computes field-level validation errors for watermark overlay settings. */
+export const videoWatermarkSettingsError = (
+	settings: VideoWatermarkSettings,
+): VideoWatermarkSettingsErrors => {
+	const errors: VideoWatermarkSettingsErrors = {};
+	if (settings.mode === 'image') {
+		if (!settings.imagePath) {
+			errors.imagePath = 'Choose a watermark image.';
+		}
+		if (
+			settings.scalePercent != null &&
+			(!Number.isFinite(settings.scalePercent) ||
+				settings.scalePercent < 5 ||
+				settings.scalePercent > 200)
+		) {
+			errors.scalePercent = 'Scale must be between 5% and 200%.';
+		}
+	} else {
+		if (!settings.text || !settings.text.trim()) {
+			errors.text = 'Enter watermark text.';
+		}
+		if (
+			settings.fontSize != null &&
+			(!Number.isFinite(settings.fontSize) ||
+				settings.fontSize < 8 ||
+				settings.fontSize > 200)
+		) {
+			errors.fontSize = 'Font size must be between 8 and 200.';
+		}
+	}
+	if (
+		settings.opacity != null &&
+		(!Number.isFinite(settings.opacity) ||
+			settings.opacity < 0.1 ||
+			settings.opacity > 1)
+	) {
+		errors.opacity = 'Opacity must be between 0.1 and 1.0.';
+	}
+	return errors;
+};
+
+/** Computes field-level validation errors for subtitle settings. */
+export const videoSubtitlesSettingsError = (
+	settings: VideoSubtitlesSettings,
+	container: string | null,
+): VideoSubtitlesSettingsErrors => {
+	const errors: VideoSubtitlesSettingsErrors = {};
+	if (!settings.subtitlePath) {
+		errors.subtitlePath = 'Choose a subtitle file (.srt, .ass, .vtt).';
+	}
+	if (settings.mode === 'soft' && container === 'webm') {
+		errors.mode =
+			'WebM does not support soft subtitle tracks; use burn-in mode.';
 	}
 	return errors;
 };

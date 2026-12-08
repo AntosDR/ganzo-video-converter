@@ -54,6 +54,8 @@ const VALID_KINDS = new Set([
 	'video-trim',
 	'video-resize',
 	'video-compress',
+	'video-watermark',
+	'video-subtitles',
 	'frames-jpg',
 ]);
 const VALID_AUDIO_FORMATS = new Set(['mp3', 'aac', 'wav', 'flac', 'ogg']);
@@ -67,6 +69,16 @@ ipcMain.handle('media:select', async (event) => {
 ipcMain.handle('media:select-audio', async (event) => {
 	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
 	return mediaService.selectAudioFile(mainWindow);
+});
+
+ipcMain.handle('media:select-image', async (event) => {
+	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
+	return mediaService.selectImageFile(mainWindow);
+});
+
+ipcMain.handle('media:select-subtitle', async (event) => {
+	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
+	return mediaService.selectSubtitleFile(mainWindow);
 });
 
 ipcMain.handle('media:inspect-drop', async (event, filePath: unknown) => {

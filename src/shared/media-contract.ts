@@ -98,6 +98,9 @@ export type VideoCompressSettings = {
 	targetSizeMb?: number;
 };
 
+/** Supported output image formats for frame extraction. */
+export type FrameFormat = 'jpg' | 'png' | 'webp';
+
 /** Supported strategies for selecting frames from a video. */
 export type FrameSamplingMode =
 	| 'frameInterval'
@@ -106,13 +109,41 @@ export type FrameSamplingMode =
 	| 'frameRate'
 	| 'frameCount';
 
-/** Optional time range, size, and sampling parameters for JPG extraction. */
+/** Optional format, time range, size, and sampling parameters for frame extraction. */
 export type FrameSettings = {
+	format?: FrameFormat;
 	startSeconds?: number;
 	durationSeconds?: number;
 	size?: string;
 	samplingMode?: FrameSamplingMode;
 	samplingValue?: number;
+};
+
+/** Watermark overlay type: image or text. */
+export type WatermarkMode = 'image' | 'text';
+
+/** Overlay anchor position on the video frame. */
+export type WatermarkPosition =
+	'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+
+/** Parameters for adding an image or text watermark to a video. */
+export type VideoWatermarkSettings = {
+	mode: WatermarkMode;
+	imagePath?: string;
+	text?: string;
+	position?: WatermarkPosition;
+	opacity?: number;
+	scalePercent?: number;
+	fontSize?: number;
+};
+
+/** Subtitle integration mode: burn into video frames or embed as a soft track. */
+export type SubtitleMode = 'burn' | 'soft';
+
+/** Parameters for burning or embedding subtitles into a video. */
+export type VideoSubtitlesSettings = {
+	subtitlePath: string;
+	mode: SubtitleMode;
 };
 
 /** Discriminated request sent to the main process to start a media job. */
@@ -129,6 +160,16 @@ export type StartExtractionRequest =
 	| { jobId: string; kind: 'video-trim'; settings: VideoTrimSettings }
 	| { jobId: string; kind: 'video-resize'; settings: VideoResizeSettings }
 	| { jobId: string; kind: 'video-compress'; settings: VideoCompressSettings }
+	| {
+			jobId: string;
+			kind: 'video-watermark';
+			settings: VideoWatermarkSettings;
+	  }
+	| {
+			jobId: string;
+			kind: 'video-subtitles';
+			settings: VideoSubtitlesSettings;
+	  }
 	| { jobId: string; kind: 'frames-jpg'; settings: FrameSettings };
 
 /** Output format requested for an extraction or processing job. */

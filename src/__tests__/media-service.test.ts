@@ -12,6 +12,8 @@ import {
 	validateVideoResizeSettings,
 	validateVideoTranscodeSettings,
 	validateVideoTrimSettings,
+	validateVideoWatermarkSettings,
+	validateVideoSubtitlesSettings,
 } from '../main/media-service';
 
 jest.mock('electron', () => ({
@@ -273,6 +275,51 @@ describe('MediaService validation', () => {
 			'webm',
 		);
 		expect(destination).toBe(path.join('/out', 'clip.webm'));
+	});
+
+	it('validates PNG/WebP frame formats, watermark, and subtitle settings', () => {
+		expect(
+			validateFrameSettings({
+				format: 'webp',
+				samplingMode: 'frameCount',
+				samplingValue: 5,
+			}),
+		).toBeNull();
+		expect(
+			validateFrameSettings({
+				format: 'bmp' as 'jpg',
+				samplingMode: 'frameCount',
+				samplingValue: 5,
+			}),
+		).toMatch(/valid frame output format/i);
+
+		expect(
+			validateVideoWatermarkSettings({
+				mode: 'text',
+				text: 'Ganzo',
+				opacity: 0.8,
+				fontSize: 32,
+			}),
+		).toBeNull();
+		expect(
+			validateVideoWatermarkSettings({
+				mode: 'text',
+				text: '   ',
+			}),
+		).toMatch(/Enter watermark text/i);
+		expect(
+			validateVideoWatermarkSettings({
+				mode: 'image',
+				imagePath: '/tmp/logo.txt',
+			}),
+		).toMatch(/Unsupported image type/i);
+
+		expect(
+			validateVideoSubtitlesSettings({
+				subtitlePath: '',
+				mode: 'burn',
+			}),
+		).toMatch(/Choose a subtitle file/i);
 	});
 
 	it('requires matching JPEG destinations and rejects JPG settings before start', async () => {

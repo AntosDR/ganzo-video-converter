@@ -142,7 +142,7 @@ async function chooseAction(page, action) {
 	if (action === 'frames') {
 		await page.getByRole('button', { name: 'Next action' }).click();
 		await expect(
-			page.getByRole('heading', { name: 'Extract frames to JPG' }),
+			page.getByRole('heading', { name: 'Extract frames' }),
 		).toBeVisible();
 	}
 	await page.getByRole('button', { name: 'Select', exact: true }).click();

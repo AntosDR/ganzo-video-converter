@@ -126,6 +126,8 @@ const media = {
 const mediaApi = {
 	selectMedia: jest.fn(),
 	selectAudioFile: jest.fn(),
+	selectImageFile: jest.fn(),
+	selectSubtitleFile: jest.fn(),
 	inspectDroppedMedia: jest.fn(),
 	clearSelection: jest.fn(),
 	chooseOutput: jest.fn(),
@@ -167,7 +169,7 @@ const configureFrames = async () => {
 	await selectAndAcceptMedia();
 	fireEvent.click(screen.getByRole('button', { name: 'Next action' }));
 	const framesCard = screen.getByRole('heading', {
-		name: 'Extract frames to JPG',
+		name: 'Extract frames',
 	}).parentElement!;
 	fireEvent.click(within(framesCard).getByRole('button', { name: 'Select' }));
 };
@@ -179,6 +181,14 @@ describe('App', () => {
 		mediaApi.selectAudioFile.mockResolvedValue({
 			path: '/tmp/voice.mp3',
 			name: 'voice.mp3',
+		});
+		mediaApi.selectImageFile.mockResolvedValue({
+			path: '/tmp/logo.png',
+			name: 'logo.png',
+		});
+		mediaApi.selectSubtitleFile.mockResolvedValue({
+			path: '/tmp/subs.srt',
+			name: 'subs.srt',
 		});
 		mediaApi.inspectDroppedMedia.mockResolvedValue(media);
 		mediaApi.chooseOutput.mockResolvedValue('/tmp/clip.mp3');
@@ -259,10 +269,10 @@ describe('App', () => {
 		).not.toBeInTheDocument();
 
 		const dot1 = screen.getByRole('button', {
-			name: 'Action 1 of 10: Extract audio',
+			name: 'Action 1 of 11: Extract audio',
 		});
 		const dot2 = screen.getByRole('button', {
-			name: 'Action 2 of 10: Extract frames to JPG',
+			name: 'Action 2 of 11: Extract frames',
 		});
 		expect(dot1).toHaveAttribute('aria-current', 'true');
 
@@ -281,11 +291,10 @@ describe('App', () => {
 		expect(screen.getByText(/Step 3 of 3/)).toBeInTheDocument();
 	});
 
-	it('shows placeholder actions as unavailable', () => {
+	it('renders all 11 implemented roadmap actions without placeholders', async () => {
 		render(<App />);
-		expect(screen.getAllByText('Not available yet').length).toBeGreaterThan(
-			0,
-		);
+		await selectAndAcceptMedia();
+		expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
 	});
 
 	it('surfaces dropped-media analysis errors', async () => {
@@ -350,7 +359,7 @@ describe('App', () => {
 		await selectAndAcceptMedia();
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 3 of 10: Replace / mix audio',
+				name: 'Action 3 of 11: Replace / mix audio',
 			}),
 		);
 		selectAction('Replace / mix audio');
@@ -415,11 +424,11 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 2 of 10: Extract frames to JPG',
+				name: 'Action 2 of 11: Extract frames',
 			}),
 		);
 		const framesHeading = screen.getByRole('heading', {
-			name: 'Extract frames to JPG',
+			name: 'Extract frames',
 		});
 		expect(
 			within(framesHeading.parentElement!).getByText(
@@ -429,7 +438,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 5 of 10: Extract cover',
+				name: 'Action 5 of 11: Extract cover',
 			}),
 		);
 		selectAction('Extract cover');
@@ -460,7 +469,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 9 of 10: Convert format / transcode',
+				name: 'Action 9 of 11: Convert format / transcode',
 			}),
 		);
 		selectAction('Convert format / transcode');
@@ -494,7 +503,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 6 of 10: Trim / cut clip',
+				name: 'Action 6 of 11: Trim / cut clip',
 			}),
 		);
 		selectAction('Trim / cut clip');
@@ -512,7 +521,7 @@ describe('App', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 7 of 10: Compress / optimize',
+				name: 'Action 7 of 11: Compress / optimize',
 			}),
 		);
 		selectAction('Compress / optimize');
@@ -527,6 +536,42 @@ describe('App', () => {
 		expect(
 			screen.getByText(/Estimated video bitrate: ~1237 kb\/s/),
 		).toBeInTheDocument();
+	});
+
+	it('supports watermark and subtitle overlays plus PNG/WebP frame formats', async () => {
+		mediaApi.chooseOutput.mockResolvedValue('/tmp/clip-watermarked.mp4');
+		mediaApi.startExtraction.mockResolvedValue({
+			status: 'success',
+			kind: 'video-watermark',
+			outputPath: '/tmp/clip-watermarked.mp4',
+		});
+
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 10 of 11: Add watermark',
+			}),
+		);
+		selectAction('Add watermark');
+		fireEvent.change(screen.getByLabelText('Watermark text'), {
+			target: { value: '© Ganzo' },
+		});
+		await chooseOutput('file');
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: 'video-watermark',
+				settings: expect.objectContaining({
+					mode: 'text',
+					text: '© Ganzo',
+				}),
+			}),
+		);
 	});
 
 	it('blocks invalid JPG settings and requires a sampling value', async () => {

@@ -37,8 +37,6 @@ npm run test:smoke
 
 FFmpeg is provided by `ffmpeg-static-electron`.
 
-Watermarking and subtitle burning are not available yet.
-
 ## Documentation
 
 All project documentation lives in [`docs/`](docs/). Only `README.md` and `AGENTS.md` remain in the repository root.

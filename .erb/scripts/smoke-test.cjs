@@ -142,7 +142,9 @@ async function main() {
 			'onProgress',
 			'revealOutput',
 			'selectAudioFile',
+			'selectImageFile',
 			'selectMedia',
+			'selectSubtitleFile',
 			'startExtraction',
 		],
 	);

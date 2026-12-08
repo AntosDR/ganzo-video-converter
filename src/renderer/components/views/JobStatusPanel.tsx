@@ -35,7 +35,9 @@ const ACTION_SUCCESS_LABEL: Record<Action, string> = {
 	'video-trim': 'Trimmed video',
 	'video-resize': 'Resized / cropped video',
 	'video-compress': 'Compressed video',
-	frames: 'JPG frames',
+	'video-watermark': 'Watermarked video',
+	'video-subtitles': 'Subtitled video',
+	frames: 'Extracted frames',
 };
 
 /**
@@ -114,7 +116,7 @@ export function JobStatusPanel({
 				<h3>Extraction complete</h3>
 				<p>
 					{outputFiles.length
-						? `${outputFiles.length} JPG frames`
+						? `${outputFiles.length} frames`
 						: ACTION_SUCCESS_LABEL[action]}
 				</p>
 				<p>

@@ -11,6 +11,7 @@ import {
 	CropAspectRatio,
 	ExtractionKind,
 	ExtractionResult,
+	FrameFormat,
 	FrameSettings,
 	MediaDescriptor,
 	SelectedAudioFile,
@@ -19,8 +20,11 @@ import {
 	VideoCompressSettings,
 	VideoContainer,
 	VideoResizeSettings,
+	VideoSubtitlesSettings,
 	VideoTranscodeSettings,
 	VideoTrimSettings,
+	VideoWatermarkSettings,
+	WatermarkPosition,
 } from '../shared/media-contract';
 
 const VIDEO_EXTENSIONS = new Set([
@@ -126,6 +130,9 @@ const AUDIO_FORMAT_INFO: Record<
 
 const VALID_BITRATES = new Set<AudioBitrate>(['128k', '192k', '256k', '320k']);
 const VALID_SAMPLE_RATES = new Set<AudioSampleRate>([44100, 48000]);
+const VALID_FRAME_FORMATS = new Set<FrameFormat>(['jpg', 'png', 'webp']);
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'bmp']);
+const SUBTITLE_EXTENSIONS = new Set(['srt', 'ass', 'ssa', 'vtt']);
 
 const VIDEO_CONTAINER_INFO: Record<
 	VideoContainer,
@@ -402,6 +409,82 @@ export function validateVideoCompressSettings(
 }
 
 /**
+ * Validates watermark overlay settings for image or text watermarks.
+ *
+ * @returns A user-facing validation message, or `null` when the settings are valid.
+ */
+export function validateVideoWatermarkSettings(
+	settings: VideoWatermarkSettings | undefined,
+): string | null {
+	if (!settings || (settings.mode !== 'image' && settings.mode !== 'text'))
+		return 'Choose image or text watermark mode.';
+	if (settings.mode === 'image') {
+		if (!settings.imagePath || typeof settings.imagePath !== 'string')
+			return 'Choose a watermark image file.';
+		const ext = path.extname(settings.imagePath).slice(1).toLowerCase();
+		if (!IMAGE_EXTENSIONS.has(ext))
+			return `Unsupported image type ".${ext || 'unknown'}".`;
+		if (
+			!fs.existsSync(settings.imagePath) ||
+			!fs.statSync(settings.imagePath).isFile()
+		)
+			return 'The selected watermark image does not exist or is not readable.';
+		if (
+			settings.scalePercent != null &&
+			(!Number.isFinite(settings.scalePercent) ||
+				settings.scalePercent < 5 ||
+				settings.scalePercent > 200)
+		)
+			return 'Scale must be between 5% and 200%.';
+	} else {
+		if (!settings.text || !settings.text.trim())
+			return 'Enter watermark text.';
+		if (
+			settings.fontSize != null &&
+			(!Number.isFinite(settings.fontSize) ||
+				settings.fontSize < 8 ||
+				settings.fontSize > 200)
+		)
+			return 'Font size must be between 8 and 200.';
+	}
+	if (
+		settings.opacity != null &&
+		(!Number.isFinite(settings.opacity) ||
+			settings.opacity < 0.1 ||
+			settings.opacity > 1)
+	)
+		return 'Opacity must be between 0.1 and 1.0.';
+	return null;
+}
+
+/**
+ * Validates subtitle burn-in or soft-track embedding settings.
+ *
+ * @returns A user-facing validation message, or `null` when the settings are valid.
+ */
+export function validateVideoSubtitlesSettings(
+	settings: VideoSubtitlesSettings | undefined,
+	container?: string | null,
+): string | null {
+	if (!settings) return 'Subtitle settings are required.';
+	if (!settings.subtitlePath || typeof settings.subtitlePath !== 'string')
+		return 'Choose a subtitle file (.srt, .ass, .vtt).';
+	const ext = path.extname(settings.subtitlePath).slice(1).toLowerCase();
+	if (!SUBTITLE_EXTENSIONS.has(ext))
+		return `Unsupported subtitle file type ".${ext || 'unknown'}".`;
+	if (
+		!fs.existsSync(settings.subtitlePath) ||
+		!fs.statSync(settings.subtitlePath).isFile()
+	)
+		return 'The selected subtitle file does not exist or is not readable.';
+	if (settings.mode !== 'burn' && settings.mode !== 'soft')
+		return 'Choose burn-in or soft-track mode.';
+	if (settings.mode === 'soft' && container === 'webm')
+		return 'WebM does not support soft subtitle tracks; use burn-in mode.';
+	return null;
+}
+
+/**
  * Validates JPG extraction settings against their supported ranges.
  *
  * @returns A user-facing validation message, or `null` when the settings are valid.
@@ -410,7 +493,9 @@ export function validateFrameSettings(
 	settings: FrameSettings | undefined,
 	mediaDuration?: number | null,
 ): string | null {
-	if (!settings) return 'JPG frame settings are required.';
+	if (!settings) return 'Frame settings are required.';
+	if (settings.format != null && !VALID_FRAME_FORMATS.has(settings.format))
+		return 'Choose a valid frame output format (JPG, PNG, or WebP).';
 	if (
 		settings.startSeconds != null &&
 		(settings.startSeconds < 0 || !Number.isFinite(settings.startSeconds))
@@ -630,6 +715,44 @@ export class MediaService {
 		return { path: audioPath, name: path.basename(audioPath) };
 	}
 
+	/** Opens the native file picker for a watermark image file. */
+	async selectImageFile(
+		window: BrowserWindow,
+	): Promise<SelectedAudioFile | null> {
+		const result = await dialog.showOpenDialog(window, {
+			title: 'Select a watermark image',
+			properties: ['openFile'],
+			filters: [
+				{
+					name: 'Image files',
+					extensions: [...IMAGE_EXTENSIONS],
+				},
+			],
+		});
+		if (result.canceled || result.filePaths.length === 0) return null;
+		const imagePath = result.filePaths[0];
+		return { path: imagePath, name: path.basename(imagePath) };
+	}
+
+	/** Opens the native file picker for a subtitle file. */
+	async selectSubtitleFile(
+		window: BrowserWindow,
+	): Promise<SelectedAudioFile | null> {
+		const result = await dialog.showOpenDialog(window, {
+			title: 'Select a subtitle file',
+			properties: ['openFile'],
+			filters: [
+				{
+					name: 'Subtitle files',
+					extensions: [...SUBTITLE_EXTENSIONS],
+				},
+			],
+		});
+		if (result.canceled || result.filePaths.length === 0) return null;
+		const subtitlePath = result.filePaths[0];
+		return { path: subtitlePath, name: path.basename(subtitlePath) };
+	}
+
 	/** Selects and associates an output location with a pending job ID. */
 	async chooseOutput(
 		window: BrowserWindow,
@@ -653,6 +776,8 @@ export class MediaService {
 			kind !== 'video-trim' &&
 			kind !== 'video-resize' &&
 			kind !== 'video-compress' &&
+			kind !== 'video-watermark' &&
+			kind !== 'video-subtitles' &&
 			kind !== 'frames-jpg'
 		)
 			throw new Error('Unsupported output type.');
@@ -699,7 +824,9 @@ export class MediaService {
 			kind === 'audio-mute' ||
 			kind === 'video-trim' ||
 			kind === 'video-resize' ||
-			kind === 'video-compress'
+			kind === 'video-compress' ||
+			kind === 'video-watermark' ||
+			kind === 'video-subtitles'
 		) {
 			const ext =
 				path.extname(this.selected.path).slice(1).toLowerCase() ||
@@ -710,6 +837,8 @@ export class MediaService {
 				'video-trim': 'trimmed',
 				'video-resize': 'resized',
 				'video-compress': 'compressed',
+				'video-watermark': 'watermarked',
+				'video-subtitles': 'subtitled',
 			};
 			const suffix = suffixMap[kind] ?? 'output';
 			const picked = await dialog.showSaveDialog(window, {
@@ -844,6 +973,17 @@ export class MediaService {
 					request.settings,
 					meta.durationSeconds,
 				);
+			case 'video-watermark':
+				if (meta.videoCodec == null)
+					return 'Adding a watermark requires a video stream.';
+				return validateVideoWatermarkSettings(request.settings);
+			case 'video-subtitles':
+				if (meta.videoCodec == null)
+					return 'Adding subtitles requires a video stream.';
+				return validateVideoSubtitlesSettings(
+					request.settings,
+					meta.container,
+				);
 			case 'frames-jpg':
 				return validateFrameSettings(
 					request.settings,
@@ -894,6 +1034,10 @@ export class MediaService {
 				return this.videoResizeArgs(destination, request.settings);
 			case 'video-compress':
 				return this.videoCompressArgs(destination, request.settings);
+			case 'video-watermark':
+				return this.videoWatermarkArgs(destination, request.settings);
+			case 'video-subtitles':
+				return this.videoSubtitlesArgs(destination, request.settings);
 			case 'frames-jpg':
 				return this.frameArgs(destination, request.settings);
 		}
@@ -929,7 +1073,9 @@ export class MediaService {
 								fs
 									.readdirSync(destination)
 									.filter((name) =>
-										/^frame-\d{6}\.jpg$/i.test(name),
+										/^frame-\d{6}\.(jpe?g|png|webp)$/i.test(
+											name,
+										),
 									)
 									.map((name) =>
 										path.join(destination, name),
@@ -1011,7 +1157,9 @@ export class MediaService {
 					const files = fs.existsSync(destination)
 						? fs
 								.readdirSync(destination)
-								.filter((name) => /\.jpe?g$/i.test(name))
+								.filter((name) =>
+									/\.(jpe?g|png|webp)$/i.test(name),
+								)
 								.map((name) => path.join(destination, name))
 								.filter(
 									(file) => !job.existingFrameFiles.has(file),
@@ -1249,6 +1397,96 @@ export class MediaService {
 		return args;
 	}
 
+	/** Builds FFmpeg arguments for adding an image or text watermark to a video. */
+	private videoWatermarkArgs(
+		destination: string,
+		settings: VideoWatermarkSettings,
+	): string[] {
+		const args = ['-hide_banner', '-y', '-i', this.selected!.path];
+		const opacity = settings.opacity ?? 0.8;
+		const pos = settings.position ?? 'bottom-right';
+		const overlayPos: Record<WatermarkPosition, string> = {
+			'top-left': '16:16',
+			'top-right': 'W-w-16:16',
+			'bottom-left': '16:H-h-16',
+			'bottom-right': 'W-w-16:H-h-16',
+			center: '(W-w)/2:(H-h)/2',
+		};
+		const textPos: Record<WatermarkPosition, string> = {
+			'top-left': 'x=16:y=16',
+			'top-right': 'x=w-tw-16:y=16',
+			'bottom-left': 'x=16:y=h-th-16',
+			'bottom-right': 'x=w-tw-16:y=h-th-16',
+			center: 'x=(w-tw)/2:y=(h-th)/2',
+		};
+
+		if (settings.mode === 'image') {
+			const scale = (settings.scalePercent ?? 100) / 100;
+			args.push(
+				'-i',
+				settings.imagePath!,
+				'-filter_complex',
+				`[1:v]scale=iw*${scale}:-1,format=rgba,colorchannelmixer=aa=${opacity}[wm];[0:v][wm]overlay=${overlayPos[pos]}[vout]`,
+				'-map',
+				'[vout]',
+				'-map',
+				'0:a?',
+				'-c:a',
+				'copy',
+				destination,
+			);
+			return args;
+		}
+
+		const escapedText = (settings.text ?? '')
+			.replace(/\\/g, '\\\\')
+			.replace(/:/g, '\\:')
+			.replace(/'/g, "\\'");
+		const fontSize = settings.fontSize ?? 32;
+		args.push(
+			'-vf',
+			`drawtext=text='${escapedText}':fontsize=${fontSize}:fontcolor=white@${opacity}:${textPos[pos]}`,
+			'-c:a',
+			'copy',
+			destination,
+		);
+		return args;
+	}
+
+	/** Builds FFmpeg arguments for burning or soft-embedding subtitles into a video. */
+	private videoSubtitlesArgs(
+		destination: string,
+		settings: VideoSubtitlesSettings,
+	): string[] {
+		const args = ['-hide_banner', '-y', '-i', this.selected!.path];
+		if (settings.mode === 'burn') {
+			const escapedPath = settings.subtitlePath
+				.replace(/\\/g, '\\\\')
+				.replace(/:/g, '\\:')
+				.replace(/'/g, "\\'");
+			args.push(
+				'-vf',
+				`subtitles='${escapedPath}'`,
+				'-c:a',
+				'copy',
+				destination,
+			);
+			return args;
+		}
+		const ext = path.extname(destination).slice(1).toLowerCase();
+		const subCodec = ext === 'mp4' || ext === 'mov' ? 'mov_text' : 'srt';
+		args.push(
+			'-i',
+			settings.subtitlePath,
+			'-c',
+			'copy',
+			'-c:s',
+			subCodec,
+			destination,
+		);
+		return args;
+	}
+
 	/** Builds FFmpeg arguments for the requested frame range and sampling mode. */
 	private frameArgs(destination: string, settings: FrameSettings): string[] {
 		const args = ['-hide_banner', '-y', '-i', this.selected!.path];
@@ -1288,7 +1526,13 @@ export class MediaService {
 		if (settings.samplingMode === 'frameCount') {
 			args.push('-frames:v', String(settings.samplingValue));
 		}
-		args.push('-q:v', '2', path.join(destination, 'frame-%06d.jpg'));
+		const format = settings.format ?? 'jpg';
+		if (format === 'jpg') {
+			args.push('-q:v', '2');
+		} else if (format === 'webp') {
+			args.push('-quality', '85');
+		}
+		args.push(path.join(destination, `frame-%06d.${format}`));
 		return args;
 	}
 
@@ -1330,7 +1574,7 @@ export class MediaService {
 		}
 		if (job.outputDirectory && fs.existsSync(job.outputDirectory)) {
 			for (const name of fs.readdirSync(job.outputDirectory)) {
-				if (!/^frame-\d{6}\.jpg$/i.test(name)) continue;
+				if (!/^frame-\d{6}\.(jpe?g|png|webp)$/i.test(name)) continue;
 				const file = path.join(job.outputDirectory, name);
 				if (job.existingFrameFiles.has(file)) continue;
 				try {

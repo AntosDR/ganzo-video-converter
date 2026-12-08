@@ -5,8 +5,10 @@ import type {
 	MediaDescriptor,
 	VideoCompressSettings,
 	VideoResizeSettings,
+	VideoSubtitlesSettings,
 	VideoTranscodeSettings,
 	VideoTrimSettings,
+	VideoWatermarkSettings,
 } from '../../../shared/media-contract';
 import type {
 	Action,
@@ -15,8 +17,10 @@ import type {
 	JobState,
 	VideoCompressSettingsErrors,
 	VideoResizeSettingsErrors,
+	VideoSubtitlesSettingsErrors,
 	VideoTranscodeSettingsErrors,
 	VideoTrimSettingsErrors,
+	VideoWatermarkSettingsErrors,
 } from '../../types/workflow';
 import { AudioExtractSettingsForm } from './AudioExtractSettingsForm';
 import { AudioReplaceSettingsForm } from './AudioReplaceSettingsForm';
@@ -24,8 +28,10 @@ import { FrameSettingsForm } from './FrameSettingsForm';
 import { JobStatusPanel } from './JobStatusPanel';
 import { VideoCompressSettingsForm } from './VideoCompressSettingsForm';
 import { VideoResizeSettingsForm } from './VideoResizeSettingsForm';
+import { VideoSubtitlesSettingsForm } from './VideoSubtitlesSettingsForm';
 import { VideoTranscodeSettingsForm } from './VideoTranscodeSettingsForm';
 import { VideoTrimSettingsForm } from './VideoTrimSettingsForm';
+import { VideoWatermarkSettingsForm } from './VideoWatermarkSettingsForm';
 
 /** Props for {@link ConfigureStageView}. */
 export interface ConfigureStageViewProps {
@@ -65,6 +71,18 @@ export interface ConfigureStageViewProps {
 	videoCompressSettings: VideoCompressSettings;
 	/** Per-field validation messages for {@link videoCompressSettings}. */
 	videoCompressErrors: VideoCompressSettingsErrors;
+	/** Current watermark overlay settings. */
+	videoWatermarkSettings: VideoWatermarkSettings;
+	/** Display name of the selected watermark image file. */
+	watermarkImageName: string;
+	/** Per-field validation messages for {@link videoWatermarkSettings}. */
+	videoWatermarkErrors: VideoWatermarkSettingsErrors;
+	/** Current subtitle settings. */
+	videoSubtitlesSettings: VideoSubtitlesSettings;
+	/** Display name of the selected subtitle file. */
+	subtitleFileName: string;
+	/** Per-field validation messages for {@link videoSubtitlesSettings}. */
+	videoSubtitlesErrors: VideoSubtitlesSettingsErrors;
 	/** Current JPG frame extraction settings. */
 	frameSettings: FrameSettings;
 	/** Per-field validation messages for {@link frameSettings}. */
@@ -95,6 +113,14 @@ export interface ConfigureStageViewProps {
 	onChangeVideoResizeSettings: (next: VideoResizeSettings) => void;
 	/** Updates video compression settings. */
 	onChangeVideoCompressSettings: (next: VideoCompressSettings) => void;
+	/** Updates watermark overlay settings. */
+	onChangeVideoWatermarkSettings: (next: VideoWatermarkSettings) => void;
+	/** Opens the native picker for a watermark image. */
+	onSelectImageFile: () => void | Promise<void>;
+	/** Updates subtitle settings. */
+	onChangeVideoSubtitlesSettings: (next: VideoSubtitlesSettings) => void;
+	/** Opens the native picker for a subtitle file. */
+	onSelectSubtitleFile: () => void | Promise<void>;
 	/** Updates JPG frame extraction settings. */
 	onChangeFrameSettings: (next: FrameSettings) => void;
 	/** Opens the native output file/folder picker. */
@@ -120,7 +146,9 @@ const ACTION_LABELS: Record<Action, string> = {
 	'video-trim': 'Trim / cut clip',
 	'video-resize': 'Resize / crop',
 	'video-compress': 'Compress / optimize',
-	frames: 'JPG frame extraction',
+	'video-watermark': 'Add watermark',
+	'video-subtitles': 'Burn / add subtitles',
+	frames: 'Frame extraction',
 };
 
 /**
@@ -146,6 +174,12 @@ export function ConfigureStageView({
 	videoResizeErrors,
 	videoCompressSettings,
 	videoCompressErrors,
+	videoWatermarkSettings,
+	watermarkImageName,
+	videoWatermarkErrors,
+	videoSubtitlesSettings,
+	subtitleFileName,
+	videoSubtitlesErrors,
 	frameSettings,
 	settingsErrors,
 	hasSettingsError,
@@ -161,6 +195,10 @@ export function ConfigureStageView({
 	onChangeVideoTrimSettings,
 	onChangeVideoResizeSettings,
 	onChangeVideoCompressSettings,
+	onChangeVideoWatermarkSettings,
+	onSelectImageFile,
+	onChangeVideoSubtitlesSettings,
+	onSelectSubtitleFile,
 	onChangeFrameSettings,
 	onChooseOutput,
 	onStartExtraction,
@@ -246,6 +284,27 @@ export function ConfigureStageView({
 							fileSizeBytes={media.fileSizeBytes ?? null}
 							errors={videoCompressErrors}
 							onChange={onChangeVideoCompressSettings}
+						/>
+					)}
+
+					{action === 'video-watermark' && jobState === 'idle' && (
+						<VideoWatermarkSettingsForm
+							settings={videoWatermarkSettings}
+							imageFileName={watermarkImageName}
+							errors={videoWatermarkErrors}
+							onSelectImageFile={onSelectImageFile}
+							onChange={onChangeVideoWatermarkSettings}
+						/>
+					)}
+
+					{action === 'video-subtitles' && jobState === 'idle' && (
+						<VideoSubtitlesSettingsForm
+							settings={videoSubtitlesSettings}
+							subtitleFileName={subtitleFileName}
+							sourceContainer={media.container}
+							errors={videoSubtitlesErrors}
+							onSelectSubtitleFile={onSelectSubtitleFile}
+							onChange={onChangeVideoSubtitlesSettings}
 						/>
 					)}
 

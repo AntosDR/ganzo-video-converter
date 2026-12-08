@@ -16,8 +16,10 @@ import type {
 	StartExtractionRequest,
 	VideoCompressSettings,
 	VideoResizeSettings,
+	VideoSubtitlesSettings,
 	VideoTranscodeSettings,
 	VideoTrimSettings,
+	VideoWatermarkSettings,
 } from '../shared/media-contract';
 import { AppOverlay } from './components/common/AppOverlay';
 import { ConfirmAbortDialog } from './components/common/ConfirmAbortDialog';
@@ -34,8 +36,10 @@ import {
 	isNonNavigationTarget,
 	videoCompressSettingsError,
 	videoResizeSettingsError,
+	videoSubtitlesSettingsError,
 	videoTranscodeSettingsError,
 	videoTrimSettingsError,
+	videoWatermarkSettingsError,
 } from './utils/media-workflow';
 import './App.css';
 
@@ -72,7 +76,22 @@ const DEFAULT_VIDEO_COMPRESS_SETTINGS: VideoCompressSettings = {
 	preset: 'balanced',
 };
 
+const DEFAULT_VIDEO_WATERMARK_SETTINGS: VideoWatermarkSettings = {
+	mode: 'text',
+	text: '',
+	position: 'bottom-right',
+	opacity: 0.8,
+	scalePercent: 100,
+	fontSize: 32,
+};
+
+const DEFAULT_VIDEO_SUBTITLES_SETTINGS: VideoSubtitlesSettings = {
+	subtitlePath: '',
+	mode: 'burn',
+};
+
 const DEFAULT_FRAME_SETTINGS: FrameSettings = {
+	format: 'jpg',
 	samplingMode: 'frameCount',
 	samplingValue: 10,
 };
@@ -118,6 +137,12 @@ export default function App() {
 		useState<VideoResizeSettings>(DEFAULT_VIDEO_RESIZE_SETTINGS);
 	const [videoCompressSettings, setVideoCompressSettings] =
 		useState<VideoCompressSettings>(DEFAULT_VIDEO_COMPRESS_SETTINGS);
+	const [videoWatermarkSettings, setVideoWatermarkSettings] =
+		useState<VideoWatermarkSettings>(DEFAULT_VIDEO_WATERMARK_SETTINGS);
+	const [watermarkImageName, setWatermarkImageName] = useState('');
+	const [videoSubtitlesSettings, setVideoSubtitlesSettings] =
+		useState<VideoSubtitlesSettings>(DEFAULT_VIDEO_SUBTITLES_SETTINGS);
+	const [subtitleFileName, setSubtitleFileName] = useState('');
 	const [frameSettings, setFrameSettings] = useState<FrameSettings>(
 		DEFAULT_FRAME_SETTINGS,
 	);
@@ -137,6 +162,13 @@ export default function App() {
 		videoCompressSettings,
 		duration,
 	);
+	const videoWatermarkErrors = videoWatermarkSettingsError(
+		videoWatermarkSettings,
+	);
+	const videoSubtitlesErrors = videoSubtitlesSettingsError(
+		videoSubtitlesSettings,
+		media?.container ?? null,
+	);
 	const hasErrors = (errors: Record<string, string | undefined>) =>
 		Object.values(errors).some(Boolean);
 	const hasSettingsError =
@@ -145,7 +177,9 @@ export default function App() {
 		(action === 'video-transcode' && hasErrors(videoTranscodeErrors)) ||
 		(action === 'video-trim' && hasErrors(videoTrimErrors)) ||
 		(action === 'video-resize' && hasErrors(videoResizeErrors)) ||
-		(action === 'video-compress' && hasErrors(videoCompressErrors));
+		(action === 'video-compress' && hasErrors(videoCompressErrors)) ||
+		(action === 'video-watermark' && hasErrors(videoWatermarkErrors)) ||
+		(action === 'video-subtitles' && hasErrors(videoSubtitlesErrors));
 	const jobBusy = jobState === 'running' || jobState === 'cancelling';
 	const canSwipeForward =
 		!jobBusy &&
@@ -345,6 +379,10 @@ export default function App() {
 		setVideoTrimSettings(DEFAULT_VIDEO_TRIM_SETTINGS);
 		setVideoResizeSettings(DEFAULT_VIDEO_RESIZE_SETTINGS);
 		setVideoCompressSettings(DEFAULT_VIDEO_COMPRESS_SETTINGS);
+		setVideoWatermarkSettings(DEFAULT_VIDEO_WATERMARK_SETTINGS);
+		setWatermarkImageName('');
+		setVideoSubtitlesSettings(DEFAULT_VIDEO_SUBTITLES_SETTINGS);
+		setSubtitleFileName('');
 		setFrameSettings(DEFAULT_FRAME_SETTINGS);
 		resetJob();
 		setError('');
@@ -434,6 +472,52 @@ export default function App() {
 		}
 	};
 
+	/** Opens the native picker for a watermark image file. */
+	const selectImageFile = async () => {
+		setError('');
+		try {
+			const picked = await window.mediaApi.selectImageFile();
+			if (picked) {
+				setVideoWatermarkSettings((prev) => ({
+					...prev,
+					imagePath: picked.path,
+				}));
+				setWatermarkImageName(picked.name);
+				setAnnouncement(`Watermark image selected: ${picked.name}`);
+			}
+		} catch (cause) {
+			const message =
+				cause instanceof Error
+					? cause.message
+					: 'Could not select watermark image.';
+			setError(message);
+			setAnnouncement(`Image selection failed. ${message}`);
+		}
+	};
+
+	/** Opens the native picker for a subtitle file. */
+	const selectSubtitleFile = async () => {
+		setError('');
+		try {
+			const picked = await window.mediaApi.selectSubtitleFile();
+			if (picked) {
+				setVideoSubtitlesSettings((prev) => ({
+					...prev,
+					subtitlePath: picked.path,
+				}));
+				setSubtitleFileName(picked.name);
+				setAnnouncement(`Subtitle file selected: ${picked.name}`);
+			}
+		} catch (cause) {
+			const message =
+				cause instanceof Error
+					? cause.message
+					: 'Could not select subtitle file.';
+			setError(message);
+			setAnnouncement(`Subtitle selection failed. ${message}`);
+		}
+	};
+
 	/** Maps the active UI action to its main-process extraction kind. */
 	const actionToKind = (
 		currentAction: Action,
@@ -455,6 +539,10 @@ export default function App() {
 				return 'video-resize';
 			case 'video-compress':
 				return 'video-compress';
+			case 'video-watermark':
+				return 'video-watermark';
+			case 'video-subtitles':
+				return 'video-subtitles';
 			case 'frames':
 				return 'frames-jpg';
 		}
@@ -543,6 +631,18 @@ export default function App() {
 					jobId: currentJobId,
 					kind: 'video-compress',
 					settings: videoCompressSettings,
+				};
+			case 'video-watermark':
+				return {
+					jobId: currentJobId,
+					kind: 'video-watermark',
+					settings: videoWatermarkSettings,
+				};
+			case 'video-subtitles':
+				return {
+					jobId: currentJobId,
+					kind: 'video-subtitles',
+					settings: videoSubtitlesSettings,
 				};
 			case 'frames':
 				return {
@@ -720,6 +820,12 @@ export default function App() {
 						videoResizeErrors={videoResizeErrors}
 						videoCompressSettings={videoCompressSettings}
 						videoCompressErrors={videoCompressErrors}
+						videoWatermarkSettings={videoWatermarkSettings}
+						watermarkImageName={watermarkImageName}
+						videoWatermarkErrors={videoWatermarkErrors}
+						videoSubtitlesSettings={videoSubtitlesSettings}
+						subtitleFileName={subtitleFileName}
+						videoSubtitlesErrors={videoSubtitlesErrors}
 						frameSettings={frameSettings}
 						settingsErrors={settingsErrors}
 						hasSettingsError={hasSettingsError}
@@ -743,6 +849,14 @@ export default function App() {
 						onChangeVideoTrimSettings={setVideoTrimSettings}
 						onChangeVideoResizeSettings={setVideoResizeSettings}
 						onChangeVideoCompressSettings={setVideoCompressSettings}
+						onChangeVideoWatermarkSettings={
+							setVideoWatermarkSettings
+						}
+						onSelectImageFile={selectImageFile}
+						onChangeVideoSubtitlesSettings={
+							setVideoSubtitlesSettings
+						}
+						onSelectSubtitleFile={selectSubtitleFile}
 						onChangeFrameSettings={setFrameSettings}
 						onChooseOutput={chooseOutput}
 						onStartExtraction={startExtraction}

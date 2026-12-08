@@ -8,7 +8,9 @@ export type Action =
 	| 'video-transcode'
 	| 'video-trim'
 	| 'video-resize'
-	| 'video-compress';
+	| 'video-compress'
+	| 'video-watermark'
+	| 'video-subtitles';
 
 /** Media stream category targeted by an action. */
 export type MediaTarget = 'audio' | 'video' | 'both';
@@ -58,6 +60,19 @@ export type VideoResizeSettingsErrors = Partial<
 /** Field-level validation error messages for video compression settings. */
 export type VideoCompressSettingsErrors = Partial<
 	Record<'targetSizeMb', string>
+>;
+
+/** Field-level validation error messages for watermark overlay settings. */
+export type VideoWatermarkSettingsErrors = Partial<
+	Record<
+		'imagePath' | 'text' | 'opacity' | 'scalePercent' | 'fontSize',
+		string
+	>
+>;
+
+/** Field-level validation error messages for subtitle settings. */
+export type VideoSubtitlesSettingsErrors = Partial<
+	Record<'subtitlePath' | 'mode', string>
 >;
 
 /** Descriptor for an individual dot button in {@link CarouselDots}. */

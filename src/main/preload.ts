@@ -23,6 +23,14 @@ const mediaApi = {
 	selectAudioFile(): Promise<SelectedAudioFile | null> {
 		return ipcRenderer.invoke('media:select-audio');
 	},
+	/** Opens a native picker to select a watermark image file. */
+	selectImageFile(): Promise<SelectedAudioFile | null> {
+		return ipcRenderer.invoke('media:select-image');
+	},
+	/** Opens a native picker to select a subtitle file. */
+	selectSubtitleFile(): Promise<SelectedAudioFile | null> {
+		return ipcRenderer.invoke('media:select-subtitle');
+	},
 	/** Inspects a renderer-dropped file using its Electron-resolved path. */
 	inspectDroppedMedia(file: File): Promise<MediaDescriptor> {
 		const filePath = webUtils.getPathForFile(file);

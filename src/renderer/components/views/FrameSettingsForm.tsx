@@ -1,4 +1,5 @@
 import type {
+	FrameFormat,
 	FrameSamplingMode,
 	FrameSettings,
 } from '../../../shared/media-contract';
@@ -58,7 +59,7 @@ export function FrameSettingsForm({
 
 	return (
 		<fieldset className="frame-settings">
-			<legend>JPG frame settings</legend>
+			<legend>Frame extraction settings</legend>
 			{(maxDuration != null || estimatedFrames != null) && (
 				<p className="settings-hint">
 					{maxDuration != null &&
@@ -68,6 +69,23 @@ export function FrameSettingsForm({
 						`Estimated output: ~${estimatedFrames} frames`}
 				</p>
 			)}
+			<div className="settings-field">
+				<label htmlFor="frame-format">Output format</label>
+				<select
+					id="frame-format"
+					value={settings.format ?? 'jpg'}
+					onChange={(event) =>
+						onChange({
+							...settings,
+							format: event.target.value as FrameFormat,
+						})
+					}
+				>
+					<option value="jpg">JPG</option>
+					<option value="png">PNG (Lossless)</option>
+					<option value="webp">WebP</option>
+				</select>
+			</div>
 			<div className="settings-field">
 				<label htmlFor="start-time">Start time (seconds)</label>
 				<input
