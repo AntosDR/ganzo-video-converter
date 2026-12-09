@@ -1,7 +1,9 @@
 {
 	"name": "ganzo-video-converter",
+	"desktopName": "Ganzo Media Converter",
 	"version": "1.0.0-rc.1",
 	"description": "Ganzo video converter for different video formats, audio extractor, audio replacer, and any quick and simple operation made for videos.",
+	"author": "AntosDR",
 	"homepage": "https://github.com/AntosDR/ganzo-video-converter#readme",
 	"bugs": {
 		"url": "https://github.com/AntosDR/ganzo-video-converter.git/issues"
@@ -46,6 +48,7 @@
 		"react-dom": "^19.3.0",
 		"swiper": "^14.3.0"
 	},
+	"postinstall": "electron-builder install-app-deps",
 	"devDependencies": {
 		"@electron/rebuild": "^4.2.0",
 		"@eslint/compat": "^2.1.1",
@@ -151,15 +154,13 @@
 				{
 					"target": "portable",
 					"arch": [
-						"x64",
-						"ia32"
+						"x64"
 					]
 				},
 				{
 					"target": "nsis",
 					"arch": [
-						"x64",
-						"ia32"
+						"x64"
 					]
 				}
 			],
@@ -178,6 +179,7 @@
 			"target": [
 				"AppImage"
 			],
+			"syncDesktopName": true,
 			"category": "Development",
 			"extraResources": [
 				{
