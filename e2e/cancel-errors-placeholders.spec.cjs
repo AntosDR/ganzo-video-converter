@@ -9,35 +9,11 @@ const {
 	selectMedia,
 } = require('./support/electron-app.cjs');
 
-test('keeps legacy placeholders unavailable and prevents invalid JPG settings', async () => {
+test('prevents invalid frame extraction settings', async () => {
 	const ganzo = await launchGanzo();
 	try {
 		await selectMedia(ganzo.page);
 		await acceptMedia(ganzo.page);
-		await ganzo.page.getByRole('button', { name: 'Next action' }).click();
-		await ganzo.page.getByRole('button', { name: 'Next action' }).click();
-		for (const name of [
-			'Change format',
-			'Add watermark',
-			'Replace audio',
-		]) {
-			const card = ganzo.page.getByRole('article', {
-				name: `${name}, unavailable`,
-			});
-			await expect(card).toBeVisible();
-			await expect(
-				card.getByRole('button', { name: 'Not available' }),
-			).toBeDisabled();
-			if (name !== 'Replace audio')
-				await ganzo.page
-					.getByRole('button', { name: 'Next action' })
-					.click();
-		}
-
-		for (let index = 0; index < 4; index += 1)
-			await ganzo.page
-				.getByRole('button', { name: 'Previous action' })
-				.click();
 		await chooseAction(ganzo.page, 'frames');
 		await ganzo.page.getByLabel('Duration (seconds)').fill('999');
 		await expect(

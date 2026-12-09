@@ -22,7 +22,11 @@ import { resolveHtmlPath } from './util';
 import startAutoUpdates from './updates';
 import { MediaService } from './media-service';
 import { resolveFfmpegPath } from './ffmpeg-path';
-import type { StartExtractionRequest } from '../shared/media-contract';
+import type {
+	AudioFormat,
+	StartExtractionRequest,
+	VideoContainer,
+} from '../shared/media-contract';
 
 console.log('Running in', process.env.NODE_ENV, 'mode');
 
@@ -41,9 +45,40 @@ const trusted = (event: IpcMainInvokeEvent) =>
 	event.senderFrame?.top === event.senderFrame &&
 	event.senderFrame?.url === mainWindow.webContents.getURL();
 
+const VALID_KINDS = new Set([
+	'audio-extract',
+	'audio-replace',
+	'audio-mute',
+	'cover-jpg',
+	'video-transcode',
+	'video-trim',
+	'video-resize',
+	'video-compress',
+	'video-watermark',
+	'video-subtitles',
+	'frames-jpg',
+]);
+const VALID_AUDIO_FORMATS = new Set(['mp3', 'aac', 'wav', 'flac', 'ogg']);
+const VALID_VIDEO_CONTAINERS = new Set(['mp4', 'webm', 'mkv', 'mov', 'gif']);
+
 ipcMain.handle('media:select', async (event) => {
 	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
 	return mediaService.selectMedia(mainWindow);
+});
+
+ipcMain.handle('media:select-audio', async (event) => {
+	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
+	return mediaService.selectAudioFile(mainWindow);
+});
+
+ipcMain.handle('media:select-image', async (event) => {
+	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
+	return mediaService.selectImageFile(mainWindow);
+});
+
+ipcMain.handle('media:select-subtitle', async (event) => {
+	if (!trusted(event) || !mainWindow) throw new Error('Untrusted renderer.');
+	return mediaService.selectSubtitleFile(mainWindow);
 });
 
 ipcMain.handle('media:inspect-drop', async (event, filePath: unknown) => {
@@ -65,10 +100,29 @@ ipcMain.handle('media:choose-output', async (event, request: unknown) => {
 		!('jobId' in request) ||
 		!('kind' in request) ||
 		typeof request.jobId !== 'string' ||
-		(request.kind !== 'audio-mp3' && request.kind !== 'frames-jpg')
+		typeof request.kind !== 'string' ||
+		!VALID_KINDS.has(request.kind)
 	)
 		throw new Error('Invalid output selection request.');
-	return mediaService.chooseOutput(mainWindow, request.jobId, request.kind);
+	const format =
+		'format' in request &&
+		typeof request.format === 'string' &&
+		VALID_AUDIO_FORMATS.has(request.format)
+			? (request.format as AudioFormat)
+			: undefined;
+	const container =
+		'container' in request &&
+		typeof request.container === 'string' &&
+		VALID_VIDEO_CONTAINERS.has(request.container)
+			? (request.container as VideoContainer)
+			: undefined;
+	return mediaService.chooseOutput(
+		mainWindow,
+		request.jobId,
+		request.kind as StartExtractionRequest['kind'],
+		format,
+		container,
+	);
 });
 
 ipcMain.handle(
@@ -76,7 +130,7 @@ ipcMain.handle(
 	async (event, request: StartExtractionRequest) => {
 		if (!trusted(event) || !mainWindow)
 			throw new Error('Untrusted renderer.');
-		if (!request || !['audio-mp3', 'frames-jpg'].includes(request.kind)) {
+		if (!request || !VALID_KINDS.has(request.kind)) {
 			return {
 				status: 'error',
 				message: 'Unsupported extraction action.',
@@ -164,7 +218,7 @@ const createWindow = async () => {
 		mainWindow = new BrowserWindow({
 			show: false,
 			width: 1024,
-			height: 728,
+			height: 800,
 			icon: assetPath,
 			webPreferences: {
 				preload: preloadPath,

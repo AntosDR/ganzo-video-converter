@@ -141,7 +141,10 @@ async function main() {
 			'inspectDroppedMedia',
 			'onProgress',
 			'revealOutput',
+			'selectAudioFile',
+			'selectImageFile',
 			'selectMedia',
+			'selectSubtitleFile',
 			'startExtraction',
 		],
 	);

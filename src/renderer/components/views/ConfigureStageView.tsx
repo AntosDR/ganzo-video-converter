@@ -1,14 +1,37 @@
 import type {
+	AudioExtractSettings,
+	AudioReplaceSettings,
 	FrameSettings,
 	MediaDescriptor,
+	VideoCompressSettings,
+	VideoResizeSettings,
+	VideoSubtitlesSettings,
+	VideoTranscodeSettings,
+	VideoTrimSettings,
+	VideoWatermarkSettings,
 } from '../../../shared/media-contract';
 import type {
 	Action,
+	AudioReplaceSettingsErrors,
 	FrameSettingsErrors,
 	JobState,
+	VideoCompressSettingsErrors,
+	VideoResizeSettingsErrors,
+	VideoSubtitlesSettingsErrors,
+	VideoTranscodeSettingsErrors,
+	VideoTrimSettingsErrors,
+	VideoWatermarkSettingsErrors,
 } from '../../types/workflow';
+import { AudioExtractSettingsForm } from './AudioExtractSettingsForm';
+import { AudioReplaceSettingsForm } from './AudioReplaceSettingsForm';
 import { FrameSettingsForm } from './FrameSettingsForm';
 import { JobStatusPanel } from './JobStatusPanel';
+import { VideoCompressSettingsForm } from './VideoCompressSettingsForm';
+import { VideoResizeSettingsForm } from './VideoResizeSettingsForm';
+import { VideoSubtitlesSettingsForm } from './VideoSubtitlesSettingsForm';
+import { VideoTranscodeSettingsForm } from './VideoTranscodeSettingsForm';
+import { VideoTrimSettingsForm } from './VideoTrimSettingsForm';
+import { VideoWatermarkSettingsForm } from './VideoWatermarkSettingsForm';
 
 /** Props for {@link ConfigureStageView}. */
 export interface ConfigureStageViewProps {
@@ -24,11 +47,47 @@ export interface ConfigureStageViewProps {
 	destination: string;
 	/** Indicates that the native output picker dialog is currently open. */
 	choosingOutput: boolean;
+	/** Current audio extraction settings. */
+	audioExtractSettings: AudioExtractSettings;
+	/** Current audio replacement/mixing settings. */
+	audioReplaceSettings: AudioReplaceSettings;
+	/** Display name of the selected secondary audio file. */
+	secondaryAudioName: string;
+	/** Per-field validation messages for {@link audioReplaceSettings}. */
+	audioReplaceErrors: AudioReplaceSettingsErrors;
+	/** Current video transcoding settings. */
+	videoTranscodeSettings: VideoTranscodeSettings;
+	/** Per-field validation messages for {@link videoTranscodeSettings}. */
+	videoTranscodeErrors: VideoTranscodeSettingsErrors;
+	/** Current video trimming settings. */
+	videoTrimSettings: VideoTrimSettings;
+	/** Per-field validation messages for {@link videoTrimSettings}. */
+	videoTrimErrors: VideoTrimSettingsErrors;
+	/** Current video resize/crop settings. */
+	videoResizeSettings: VideoResizeSettings;
+	/** Per-field validation messages for {@link videoResizeSettings}. */
+	videoResizeErrors: VideoResizeSettingsErrors;
+	/** Current video compression settings. */
+	videoCompressSettings: VideoCompressSettings;
+	/** Per-field validation messages for {@link videoCompressSettings}. */
+	videoCompressErrors: VideoCompressSettingsErrors;
+	/** Current watermark overlay settings. */
+	videoWatermarkSettings: VideoWatermarkSettings;
+	/** Display name of the selected watermark image file. */
+	watermarkImageName: string;
+	/** Per-field validation messages for {@link videoWatermarkSettings}. */
+	videoWatermarkErrors: VideoWatermarkSettingsErrors;
+	/** Current subtitle settings. */
+	videoSubtitlesSettings: VideoSubtitlesSettings;
+	/** Display name of the selected subtitle file. */
+	subtitleFileName: string;
+	/** Per-field validation messages for {@link videoSubtitlesSettings}. */
+	videoSubtitlesErrors: VideoSubtitlesSettingsErrors;
 	/** Current JPG frame extraction settings. */
 	frameSettings: FrameSettings;
 	/** Per-field validation messages for {@link frameSettings}. */
 	settingsErrors: FrameSettingsErrors;
-	/** Whether any JPG setting has a validation error. */
+	/** Whether any setting for the active action has a validation error. */
 	hasSettingsError: boolean;
 	/** Numeric progress percentage (`0`–`100`) or `null` while indeterminate. */
 	progress: number | null;
@@ -40,6 +99,28 @@ export interface ConfigureStageViewProps {
 	headingRef: (element: HTMLHeadingElement | null) => void;
 	/** Ref attached to active job status headings for focus management. */
 	jobStateHeadingRef: (element: HTMLHeadingElement | null) => void;
+	/** Updates audio extraction settings. */
+	onChangeAudioExtractSettings: (next: AudioExtractSettings) => void;
+	/** Updates audio replacement/mixing settings. */
+	onChangeAudioReplaceSettings: (next: AudioReplaceSettings) => void;
+	/** Opens the native picker for a secondary audio file. */
+	onSelectAudioFile: () => void | Promise<void>;
+	/** Updates video transcoding settings. */
+	onChangeVideoTranscodeSettings: (next: VideoTranscodeSettings) => void;
+	/** Updates video trimming settings. */
+	onChangeVideoTrimSettings: (next: VideoTrimSettings) => void;
+	/** Updates video resize/crop settings. */
+	onChangeVideoResizeSettings: (next: VideoResizeSettings) => void;
+	/** Updates video compression settings. */
+	onChangeVideoCompressSettings: (next: VideoCompressSettings) => void;
+	/** Updates watermark overlay settings. */
+	onChangeVideoWatermarkSettings: (next: VideoWatermarkSettings) => void;
+	/** Opens the native picker for a watermark image. */
+	onSelectImageFile: () => void | Promise<void>;
+	/** Updates subtitle settings. */
+	onChangeVideoSubtitlesSettings: (next: VideoSubtitlesSettings) => void;
+	/** Opens the native picker for a subtitle file. */
+	onSelectSubtitleFile: () => void | Promise<void>;
 	/** Updates JPG frame extraction settings. */
 	onChangeFrameSettings: (next: FrameSettings) => void;
 	/** Opens the native output file/folder picker. */
@@ -56,8 +137,22 @@ export interface ConfigureStageViewProps {
 	onMoveStage: (stage: number) => void;
 }
 
+const ACTION_LABELS: Record<Action, string> = {
+	audio: 'Audio extraction',
+	'audio-replace': 'Replace / mix audio',
+	'audio-mute': 'Remove audio (Mute)',
+	cover: 'Cover art extraction',
+	'video-transcode': 'Convert format / transcode',
+	'video-trim': 'Trim / cut clip',
+	'video-resize': 'Resize / crop',
+	'video-compress': 'Compress / optimize',
+	'video-watermark': 'Add watermark',
+	'video-subtitles': 'Burn / add subtitles',
+	frames: 'Frame extraction',
+};
+
 /**
- * Third workflow view displaying the run summary, optional JPG frame settings,
+ * Third workflow view displaying the run summary, action-specific settings,
  * output destination picker, execution controls, and live job status.
  */
 export function ConfigureStageView({
@@ -67,6 +162,24 @@ export function ConfigureStageView({
 	jobId,
 	destination,
 	choosingOutput,
+	audioExtractSettings,
+	audioReplaceSettings,
+	secondaryAudioName,
+	audioReplaceErrors,
+	videoTranscodeSettings,
+	videoTranscodeErrors,
+	videoTrimSettings,
+	videoTrimErrors,
+	videoResizeSettings,
+	videoResizeErrors,
+	videoCompressSettings,
+	videoCompressErrors,
+	videoWatermarkSettings,
+	watermarkImageName,
+	videoWatermarkErrors,
+	videoSubtitlesSettings,
+	subtitleFileName,
+	videoSubtitlesErrors,
 	frameSettings,
 	settingsErrors,
 	hasSettingsError,
@@ -75,6 +188,17 @@ export function ConfigureStageView({
 	error,
 	headingRef,
 	jobStateHeadingRef,
+	onChangeAudioExtractSettings,
+	onChangeAudioReplaceSettings,
+	onSelectAudioFile,
+	onChangeVideoTranscodeSettings,
+	onChangeVideoTrimSettings,
+	onChangeVideoResizeSettings,
+	onChangeVideoCompressSettings,
+	onChangeVideoWatermarkSettings,
+	onSelectImageFile,
+	onChangeVideoSubtitlesSettings,
+	onSelectSubtitleFile,
 	onChangeFrameSettings,
 	onChooseOutput,
 	onStartExtraction,
@@ -95,20 +219,100 @@ export function ConfigureStageView({
 							<strong>Source:</strong> {media.name}
 						</p>
 						<p>
-							<strong>Action:</strong>{' '}
-							{action === 'audio'
-								? 'MP3 audio extraction'
-								: 'JPG frame extraction'}
+							<strong>Action:</strong> {ACTION_LABELS[action]}
 						</p>
 						<p>
 							<strong>Output:</strong>{' '}
-							{destination || 'Not chosen'}
+							<span>{destination || 'Not chosen'}</span>
 						</p>
 					</div>
+
+					{action === 'audio' && jobState === 'idle' && (
+						<AudioExtractSettingsForm
+							settings={audioExtractSettings}
+							sourceAudioCodec={media.audioCodec}
+							sourceAudioBitrate={media.audioBitrate}
+							onChange={onChangeAudioExtractSettings}
+						/>
+					)}
+
+					{action === 'audio-replace' && jobState === 'idle' && (
+						<AudioReplaceSettingsForm
+							settings={audioReplaceSettings}
+							audioFileName={secondaryAudioName}
+							hasSourceAudio={media.audioCodec != null}
+							maxDuration={media.durationSeconds}
+							errors={audioReplaceErrors}
+							onSelectAudioFile={onSelectAudioFile}
+							onChange={onChangeAudioReplaceSettings}
+						/>
+					)}
+
+					{action === 'video-transcode' && jobState === 'idle' && (
+						<VideoTranscodeSettingsForm
+							settings={videoTranscodeSettings}
+							sourceContainer={media.container}
+							sourceCodec={media.videoCodec}
+							sourceResolution={media.resolution}
+							errors={videoTranscodeErrors}
+							onChange={onChangeVideoTranscodeSettings}
+						/>
+					)}
+
+					{action === 'video-trim' && jobState === 'idle' && (
+						<VideoTrimSettingsForm
+							settings={videoTrimSettings}
+							maxDuration={media.durationSeconds}
+							errors={videoTrimErrors}
+							onChange={onChangeVideoTrimSettings}
+						/>
+					)}
+
+					{action === 'video-resize' && jobState === 'idle' && (
+						<VideoResizeSettingsForm
+							settings={videoResizeSettings}
+							sourceResolution={media.resolution}
+							errors={videoResizeErrors}
+							onChange={onChangeVideoResizeSettings}
+						/>
+					)}
+
+					{action === 'video-compress' && jobState === 'idle' && (
+						<VideoCompressSettingsForm
+							settings={videoCompressSettings}
+							durationSeconds={media.durationSeconds}
+							fileSizeBytes={media.fileSizeBytes ?? null}
+							errors={videoCompressErrors}
+							onChange={onChangeVideoCompressSettings}
+						/>
+					)}
+
+					{action === 'video-watermark' && jobState === 'idle' && (
+						<VideoWatermarkSettingsForm
+							settings={videoWatermarkSettings}
+							imageFileName={watermarkImageName}
+							errors={videoWatermarkErrors}
+							onSelectImageFile={onSelectImageFile}
+							onChange={onChangeVideoWatermarkSettings}
+						/>
+					)}
+
+					{action === 'video-subtitles' && jobState === 'idle' && (
+						<VideoSubtitlesSettingsForm
+							settings={videoSubtitlesSettings}
+							subtitleFileName={subtitleFileName}
+							sourceContainer={media.container}
+							errors={videoSubtitlesErrors}
+							onSelectSubtitleFile={onSelectSubtitleFile}
+							onChange={onChangeVideoSubtitlesSettings}
+						/>
+					)}
 
 					{action === 'frames' && jobState === 'idle' && (
 						<FrameSettingsForm
 							settings={frameSettings}
+							maxDuration={media.durationSeconds}
+							sourceResolution={media.resolution}
 							errors={settingsErrors}
 							onChange={onChangeFrameSettings}
 						/>
@@ -122,14 +326,12 @@ export function ConfigureStageView({
 									className="primary"
 									onClick={() => void onChooseOutput()}
 									disabled={
-										choosingOutput ||
-										(action === 'frames' &&
-											hasSettingsError)
+										choosingOutput || hasSettingsError
 									}
 								>
 									{choosingOutput
 										? 'Choosing output…'
-										: `Choose output ${action === 'audio' ? 'file' : 'folder'}`}
+										: `Choose output ${action === 'frames' ? 'folder' : 'file'}`}
 								</button>
 								<button
 									type="button"
@@ -141,21 +343,16 @@ export function ConfigureStageView({
 										!destination ||
 										!jobId ||
 										choosingOutput ||
-										(action === 'frames' &&
-											hasSettingsError)
+										hasSettingsError
 									}
 								>
 									Start extraction
 								</button>
 							</div>
-							{destination && (
-								<p className="output-path" role="status">
-									{destination}
-								</p>
-							)}
 						</>
 					) : (
 						<JobStatusPanel
+							action={action}
 							jobState={jobState}
 							progress={progress}
 							outputFiles={outputFiles}

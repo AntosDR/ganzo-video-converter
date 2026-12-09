@@ -1,7 +1,9 @@
-import type { JobState } from '../../types/workflow';
+import type { Action, JobState } from '../../types/workflow';
 
 /** Props for {@link JobStatusPanel}. */
 export interface JobStatusPanelProps {
+	/** Selected workflow action. */
+	action: Action;
 	/** Current lifecycle state of the extraction job. */
 	jobState: Exclude<JobState, 'idle'>;
 	/** Numeric extraction progress percentage (`0`–`100`), or `null` while indeterminate. */
@@ -24,11 +26,26 @@ export interface JobStatusPanelProps {
 	onChooseAnotherMedia: () => void;
 }
 
+const ACTION_SUCCESS_LABEL: Record<Action, string> = {
+	audio: 'Extracted audio',
+	'audio-replace': 'Updated video audio',
+	'audio-mute': 'Muted video',
+	cover: 'Cover art image',
+	'video-transcode': 'Transcoded video',
+	'video-trim': 'Trimmed video',
+	'video-resize': 'Resized / cropped video',
+	'video-compress': 'Compressed video',
+	'video-watermark': 'Watermarked video',
+	'video-subtitles': 'Subtitled video',
+	frames: 'Extracted frames',
+};
+
 /**
  * Renders progress, cancellation, completion, and failure feedback for an
  * active or finished extraction job.
  */
 export function JobStatusPanel({
+	action,
 	jobState,
 	progress,
 	outputFiles,
@@ -99,8 +116,8 @@ export function JobStatusPanel({
 				<h3>Extraction complete</h3>
 				<p>
 					{outputFiles.length
-						? `${outputFiles.length} JPG frames`
-						: 'MP3 audio'}
+						? `${outputFiles.length} frames`
+						: ACTION_SUCCESS_LABEL[action]}
 				</p>
 				<p>
 					<strong>Output:</strong> {destination}

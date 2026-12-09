@@ -51,3 +51,18 @@ jobs:
             - name: Verify Electron startup (macOS and Windows)
               if: runner.os != 'Linux'
               run: npm run test:smoke
+
+            - name: Upload packaged release artifacts
+              uses: actions/upload-artifact@v4
+              with:
+                  name: ganzo-video-converter-${{ runner.os }}
+                  path: |
+                      release/build/*.dmg
+                      release/build/*.zip
+                      release/build/*.exe
+                      release/build/*.AppImage
+                      release/build/*.deb
+                      release/build/*.blockmap
+                      release/build/latest*.yml
+                  if-no-files-found: warn
+                  retention-days: 14

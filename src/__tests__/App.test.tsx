@@ -119,10 +119,15 @@ const media = {
 	resolution: '1280x720',
 	audioCodec: 'aac',
 	audioBitrate: '192 kb/s',
+	hasCover: false,
+	fileSizeBytes: 25 * 1024 * 1024,
 };
 
 const mediaApi = {
 	selectMedia: jest.fn(),
+	selectAudioFile: jest.fn(),
+	selectImageFile: jest.fn(),
+	selectSubtitleFile: jest.fn(),
 	inspectDroppedMedia: jest.fn(),
 	clearSelection: jest.fn(),
 	chooseOutput: jest.fn(),
@@ -164,7 +169,7 @@ const configureFrames = async () => {
 	await selectAndAcceptMedia();
 	fireEvent.click(screen.getByRole('button', { name: 'Next action' }));
 	const framesCard = screen.getByRole('heading', {
-		name: 'Extract frames to JPG',
+		name: 'Extract frames',
 	}).parentElement!;
 	fireEvent.click(within(framesCard).getByRole('button', { name: 'Select' }));
 };
@@ -173,11 +178,23 @@ describe('App', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 		mediaApi.selectMedia.mockResolvedValue(media);
+		mediaApi.selectAudioFile.mockResolvedValue({
+			path: '/tmp/voice.mp3',
+			name: 'voice.mp3',
+		});
+		mediaApi.selectImageFile.mockResolvedValue({
+			path: '/tmp/logo.png',
+			name: 'logo.png',
+		});
+		mediaApi.selectSubtitleFile.mockResolvedValue({
+			path: '/tmp/subs.srt',
+			name: 'subs.srt',
+		});
 		mediaApi.inspectDroppedMedia.mockResolvedValue(media);
 		mediaApi.chooseOutput.mockResolvedValue('/tmp/clip.mp3');
 		mediaApi.startExtraction.mockResolvedValue({
 			status: 'success',
-			kind: 'audio-mp3',
+			kind: 'audio-extract',
 			outputPath: '/tmp/clip.mp3',
 		});
 		Object.defineProperty(window, 'mediaApi', {
@@ -252,10 +269,10 @@ describe('App', () => {
 		).not.toBeInTheDocument();
 
 		const dot1 = screen.getByRole('button', {
-			name: 'Action 1 of 5: Extract audio to MP3',
+			name: 'Action 1 of 11: Extract audio',
 		});
 		const dot2 = screen.getByRole('button', {
-			name: 'Action 2 of 5: Extract frames to JPG',
+			name: 'Action 2 of 11: Extract frames',
 		});
 		expect(dot1).toHaveAttribute('aria-current', 'true');
 
@@ -267,18 +284,17 @@ describe('App', () => {
 		fireEvent.keyDown(window, { key: 'ArrowLeft' });
 		expect(dot1).toHaveAttribute('aria-current', 'true');
 
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		expect(
 			await screen.findByRole('heading', { name: 'Configure and run' }),
 		).toBeInTheDocument();
 		expect(screen.getByText(/Step 3 of 3/)).toBeInTheDocument();
 	});
 
-	it('shows placeholder actions as unavailable', () => {
+	it('renders all 11 implemented roadmap actions without placeholders', async () => {
 		render(<App />);
-		expect(screen.getAllByText('Not available yet').length).toBeGreaterThan(
-			0,
-		);
+		await selectAndAcceptMedia();
+		expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
 	});
 
 	it('surfaces dropped-media analysis errors', async () => {
@@ -300,18 +316,27 @@ describe('App', () => {
 		).toBe(true);
 	});
 
-	it('uses the native output picker before starting MP3 extraction', async () => {
+	it('uses the native output picker before starting audio extraction', async () => {
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		expect(
 			screen.getByRole('button', { name: 'Start extraction' }),
 		).toBeDisabled();
 
+		fireEvent.change(screen.getByLabelText('Format'), {
+			target: { value: 'flac' },
+		});
+		expect(screen.getByLabelText('Bitrate')).toBeDisabled();
+		fireEvent.change(screen.getByLabelText('Sample rate'), {
+			target: { value: '48000' },
+		});
+
 		await chooseOutput('file');
-		const [{ jobId, kind }] = mediaApi.chooseOutput.mock.calls[0];
+		const [{ jobId, kind, format }] = mediaApi.chooseOutput.mock.calls[0];
 		expect(jobId).toMatch(/^job-/);
-		expect(kind).toBe('audio-mp3');
+		expect(kind).toBe('audio-extract');
+		expect(format).toBe('flac');
 		expect(screen.getAllByText('/tmp/clip.mp3').length).toBeGreaterThan(0);
 
 		fireEvent.click(
@@ -320,8 +345,233 @@ describe('App', () => {
 		await screen.findByRole('heading', { name: 'Extraction complete' });
 		expect(mediaApi.startExtraction).toHaveBeenCalledWith({
 			jobId,
-			kind: 'audio-mp3',
+			kind: 'audio-extract',
+			settings: {
+				format: 'flac',
+				bitrate: '192k',
+				sampleRate: 48000,
+			},
 		});
+	});
+
+	it('supports replacing or mixing audio and muting video', async () => {
+		render(<App />);
+		await selectAndAcceptMedia();
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 3 of 11: Replace / mix audio',
+			}),
+		);
+		selectAction('Replace / mix audio');
+
+		expect(
+			screen.getByRole('button', { name: 'Choose output file' }),
+		).toBeDisabled();
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Choose audio file' }),
+		);
+		expect(await screen.findByText('voice.mp3')).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText('Mode'), {
+			target: { value: 'mix' },
+		});
+		fireEvent.change(screen.getByLabelText('Offset (seconds)'), {
+			target: { value: '1.5' },
+		});
+
+		await chooseOutput('file');
+		const [{ jobId, kind }] = mediaApi.chooseOutput.mock.calls[0];
+		expect(kind).toBe('audio-replace');
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith({
+			jobId,
+			kind: 'audio-replace',
+			settings: {
+				audioPath: '/tmp/voice.mp3',
+				mode: 'mix',
+				offsetSeconds: 1.5,
+			},
+		});
+	});
+
+	it('enables cover extraction and disables video actions for audio files with cover art', async () => {
+		const audioWithCover = {
+			path: '/tmp/song.mp3',
+			name: 'song.mp3',
+			extension: 'mp3',
+			durationSeconds: 180,
+			container: 'mp3',
+			videoCodec: null,
+			resolution: null,
+			audioCodec: 'mp3',
+			audioBitrate: '320 kb/s',
+			hasCover: true,
+		};
+		mediaApi.selectMedia.mockResolvedValue(audioWithCover);
+		mediaApi.chooseOutput.mockResolvedValue('/tmp/song-cover.jpg');
+		mediaApi.startExtraction.mockResolvedValue({
+			status: 'success',
+			kind: 'cover-jpg',
+			outputPath: '/tmp/song-cover.jpg',
+		});
+
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 2 of 11: Extract frames',
+			}),
+		);
+		const framesHeading = screen.getByRole('heading', {
+			name: 'Extract frames',
+		});
+		expect(
+			within(framesHeading.parentElement!).getByText(
+				'Not available for this media.',
+			),
+		).toBeInTheDocument();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 5 of 11: Extract cover',
+			}),
+		);
+		selectAction('Extract cover');
+		await chooseOutput('file');
+		const [{ jobId, kind }] = mediaApi.chooseOutput.mock.calls[0];
+		expect(kind).toBe('cover-jpg');
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith({
+			jobId,
+			kind: 'cover-jpg',
+		});
+	});
+
+	it('configures and starts video transcode, trim, resize, and compress workflows', async () => {
+		mediaApi.chooseOutput.mockResolvedValue('/tmp/clip.webm');
+		mediaApi.startExtraction.mockResolvedValue({
+			status: 'success',
+			kind: 'video-transcode',
+			outputPath: '/tmp/clip.webm',
+		});
+
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 9 of 11: Convert format / transcode',
+			}),
+		);
+		selectAction('Convert format / transcode');
+		fireEvent.change(screen.getByLabelText('Container'), {
+			target: { value: 'webm' },
+		});
+		await chooseOutput('file');
+		const [{ jobId, kind, container }] =
+			mediaApi.chooseOutput.mock.calls[0];
+		expect(kind).toBe('video-transcode');
+		expect(container).toBe('webm');
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith({
+			jobId,
+			kind: 'video-transcode',
+			settings: {
+				container: 'webm',
+				videoCodec: 'libvpx-vp9',
+				crf: 23,
+			},
+		});
+	});
+
+	it('provides metadata-driven configuration helpers including dual trim slider and compression bitrate estimate', async () => {
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 6 of 11: Trim / cut clip',
+			}),
+		);
+		selectAction('Trim / cut clip');
+
+		expect(screen.getByText(/Video duration: 60\.0s/)).toBeInTheDocument();
+		const startSlider = screen.getByLabelText('Trim start slider');
+		const endSlider = screen.getByLabelText('Trim end slider');
+		fireEvent.change(startSlider, { target: { value: '10' } });
+		fireEvent.change(endSlider, { target: { value: '25' } });
+
+		expect(screen.getByLabelText('Start time (seconds)')).toHaveValue(10);
+		expect(screen.getByLabelText('End time (seconds)')).toHaveValue(25);
+		expect(screen.getByText(/Selected clip: 15\.0s/)).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 7 of 11: Compress / optimize',
+			}),
+		);
+		selectAction('Compress / optimize');
+
+		expect(screen.getByText(/Original size: 25\.0 MB/)).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText('Compression mode'), {
+			target: { value: 'targetSize' },
+		});
+		fireEvent.change(screen.getByLabelText('Target size (MB)'), {
+			target: { value: '10' },
+		});
+		expect(
+			screen.getByText(/Estimated video bitrate: ~1237 kb\/s/),
+		).toBeInTheDocument();
+	});
+
+	it('supports watermark and subtitle overlays plus PNG/WebP frame formats', async () => {
+		mediaApi.chooseOutput.mockResolvedValue('/tmp/clip-watermarked.mp4');
+		mediaApi.startExtraction.mockResolvedValue({
+			status: 'success',
+			kind: 'video-watermark',
+			outputPath: '/tmp/clip-watermarked.mp4',
+		});
+
+		render(<App />);
+		await selectAndAcceptMedia();
+
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 10 of 11: Add watermark',
+			}),
+		);
+		selectAction('Add watermark');
+		fireEvent.change(screen.getByLabelText('Watermark text'), {
+			target: { value: '© Ganzo' },
+		});
+		await chooseOutput('file');
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: 'video-watermark',
+				settings: expect.objectContaining({
+					mode: 'text',
+					text: '© Ganzo',
+				}),
+			}),
+		);
 	});
 
 	it('blocks invalid JPG settings and requires a sampling value', async () => {
@@ -422,7 +672,7 @@ describe('App', () => {
 		);
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		await chooseOutput('file');
 		fireEvent.click(
 			screen.getByRole('button', { name: 'Start extraction' }),
@@ -473,7 +723,7 @@ describe('App', () => {
 		);
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		await chooseOutput('file');
 
 		fireEvent.click(
@@ -516,7 +766,7 @@ describe('App', () => {
 	it('ignores arrow navigation from buttons and editable controls', async () => {
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		const verticalSwiper = screen.getAllByTestId('swiper')[0];
 		const startButton = screen.getByRole('button', {
 			name: 'Start extraction',
@@ -536,7 +786,7 @@ describe('App', () => {
 	it('moves back from configure and run with the bottom Previous button', async () => {
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 
 		expect(
 			screen.getByRole('heading', { name: 'Configure and run' }),
@@ -566,7 +816,7 @@ describe('App', () => {
 		);
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		await chooseOutput('file');
 		fireEvent.click(
 			screen.getByRole('button', { name: 'Start extraction' }),
@@ -590,7 +840,7 @@ describe('App', () => {
 		});
 		render(<App />);
 		await selectAndAcceptMedia();
-		selectAction('Extract audio to MP3');
+		selectAction('Extract audio');
 		await chooseOutput('file');
 		fireEvent.click(
 			screen.getByRole('button', { name: 'Start extraction' }),

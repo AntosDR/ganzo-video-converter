@@ -1,8 +1,10 @@
 # Ganzo Video Converter
 
-Ganzo Video Converter is a desktop media utility built with Electron, React,
-and Swiper. It can extract an MP3 audio track or export selected video frames
-as JPG images.
+Ganzo Video Converter is a desktop media utility built with Electron, React, and Swiper. Its goal is to make everyday video and audio operations immediate and approachable for non-expert users—avoiding the friction of heavy paid suites or overly complex free tools.
+
+## Philosophy & Action Priority
+
+Immediate, high-frequency tasks such as trimming a video, extracting or muting audio, replacing/mixing an audio track, extracting cover art or JPG frames, and compressing a clip are prioritized ahead of more technical operations like container/codec transcoding or subtitle burning.
 
 ## Requirements
 
@@ -34,8 +36,6 @@ npm run test:smoke
 ```
 
 FFmpeg is provided by `ffmpeg-static-electron`.
-
-Format conversion, watermarking, and audio replacement are not available yet.
 
 ## Documentation
 
