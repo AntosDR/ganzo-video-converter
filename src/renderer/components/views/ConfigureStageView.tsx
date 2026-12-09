@@ -223,7 +223,7 @@ export function ConfigureStageView({
 						</p>
 						<p>
 							<strong>Output:</strong>{' '}
-							{destination || 'Not chosen'}
+							<span>{destination || 'Not chosen'}</span>
 						</p>
 					</div>
 
@@ -349,11 +349,6 @@ export function ConfigureStageView({
 									Start extraction
 								</button>
 							</div>
-							{destination && (
-								<p className="output-path" role="status">
-									{destination}
-								</p>
-							)}
 						</>
 					) : (
 						<JobStatusPanel

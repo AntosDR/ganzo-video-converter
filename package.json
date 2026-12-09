@@ -1,6 +1,6 @@
 {
 	"name": "ganzo-video-converter",
-	"version": "1.0.0",
+	"version": "1.0.0-rc.1",
 	"description": "Ganzo video converter for different video formats, audio extractor, audio replacer, and any quick and simple operation made for videos.",
 	"homepage": "https://github.com/AntosDR/ganzo-video-converter#readme",
 	"bugs": {
