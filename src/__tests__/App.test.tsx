@@ -357,11 +357,11 @@ describe('App', () => {
 			screen.getByRole('button', { name: 'Start another extraction' }),
 		);
 		expect(
-			screen.getByRole('button', { name: 'Choose media' }),
+			screen.getByRole('button', { name: 'Choose another file' }),
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole('button', {
-				name: 'Media view 1 of 2: Select media',
+				name: 'Media view 2 of 2: Review media',
 			}),
 		).toHaveAttribute('aria-current', 'true');
 	});
