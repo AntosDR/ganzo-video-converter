@@ -22,12 +22,15 @@ export interface JobStatusPanelProps {
 	onRevealOutput: () => void | Promise<void>;
 	/** Resets the job state so the user can configure another extraction. */
 	onResetJob: () => void;
+	/** Returns to the media picker to start with another source. */
+	onStartAnotherExtraction: () => void;
 	/** Navigates back to Stage 1 to pick a different input media file. */
 	onChooseAnotherMedia: () => void;
 }
 
 const ACTION_SUCCESS_LABEL: Record<Action, string> = {
 	audio: 'Extracted audio',
+	'audio-transcode': 'Converted audio',
 	'audio-replace': 'Updated video audio',
 	'audio-mute': 'Muted video',
 	cover: 'Cover art image',
@@ -55,6 +58,7 @@ export function JobStatusPanel({
 	onRequestAbort,
 	onRevealOutput,
 	onResetJob,
+	onStartAnotherExtraction,
 	onChooseAnotherMedia,
 }: JobStatusPanelProps) {
 	if (jobState === 'running') {
@@ -103,7 +107,7 @@ export function JobStatusPanel({
 				<h3 ref={jobStateHeadingRef} tabIndex={-1}>
 					Extraction cancelled
 				</h3>
-				<button type="button" onClick={onResetJob}>
+				<button type="button" onClick={onStartAnotherExtraction}>
 					Start another extraction
 				</button>
 			</div>
@@ -130,7 +134,7 @@ export function JobStatusPanel({
 					>
 						Show output in file manager
 					</button>
-					<button type="button" onClick={onResetJob}>
+					<button type="button" onClick={onStartAnotherExtraction}>
 						Start another extraction
 					</button>
 				</div>

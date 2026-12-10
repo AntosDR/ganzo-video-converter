@@ -1,6 +1,7 @@
 import type {
 	AudioExtractSettings,
 	AudioReplaceSettings,
+	AudioTranscodeSettings,
 	FrameSettings,
 	MediaDescriptor,
 	VideoCompressSettings,
@@ -49,6 +50,8 @@ export interface ConfigureStageViewProps {
 	choosingOutput: boolean;
 	/** Current audio extraction settings. */
 	audioExtractSettings: AudioExtractSettings;
+	/** Current audio-only transcoding settings. */
+	audioTranscodeSettings: AudioTranscodeSettings;
 	/** Current audio replacement/mixing settings. */
 	audioReplaceSettings: AudioReplaceSettings;
 	/** Display name of the selected secondary audio file. */
@@ -101,6 +104,8 @@ export interface ConfigureStageViewProps {
 	jobStateHeadingRef: (element: HTMLHeadingElement | null) => void;
 	/** Updates audio extraction settings. */
 	onChangeAudioExtractSettings: (next: AudioExtractSettings) => void;
+	/** Updates audio-only transcoding settings. */
+	onChangeAudioTranscodeSettings: (next: AudioTranscodeSettings) => void;
 	/** Updates audio replacement/mixing settings. */
 	onChangeAudioReplaceSettings: (next: AudioReplaceSettings) => void;
 	/** Opens the native picker for a secondary audio file. */
@@ -133,12 +138,17 @@ export interface ConfigureStageViewProps {
 	onRevealOutput: () => void | Promise<void>;
 	/** Resets job state while retaining the current media and action. */
 	onResetJob: () => void;
+	/** Returns to the media picker to start with another source. */
+	onStartAnotherExtraction: () => void;
+	/** Returns to the media picker after a failed job. */
+	onChooseAnotherMedia: () => void;
 	/** Navigates to a target workflow stage (used for Previous / error recovery). */
 	onMoveStage: (stage: number) => void;
 }
 
 const ACTION_LABELS: Record<Action, string> = {
 	audio: 'Audio extraction',
+	'audio-transcode': 'Convert audio format',
 	'audio-replace': 'Replace / mix audio',
 	'audio-mute': 'Remove audio (Mute)',
 	cover: 'Cover art extraction',
@@ -163,6 +173,7 @@ export function ConfigureStageView({
 	destination,
 	choosingOutput,
 	audioExtractSettings,
+	audioTranscodeSettings,
 	audioReplaceSettings,
 	secondaryAudioName,
 	audioReplaceErrors,
@@ -189,6 +200,7 @@ export function ConfigureStageView({
 	headingRef,
 	jobStateHeadingRef,
 	onChangeAudioExtractSettings,
+	onChangeAudioTranscodeSettings,
 	onChangeAudioReplaceSettings,
 	onSelectAudioFile,
 	onChangeVideoTranscodeSettings,
@@ -205,6 +217,8 @@ export function ConfigureStageView({
 	onRequestAbort,
 	onRevealOutput,
 	onResetJob,
+	onStartAnotherExtraction,
+	onChooseAnotherMedia,
 	onMoveStage,
 }: ConfigureStageViewProps) {
 	return (
@@ -233,6 +247,16 @@ export function ConfigureStageView({
 							sourceAudioCodec={media.audioCodec}
 							sourceAudioBitrate={media.audioBitrate}
 							onChange={onChangeAudioExtractSettings}
+						/>
+					)}
+
+					{action === 'audio-transcode' && jobState === 'idle' && (
+						<AudioExtractSettingsForm
+							settings={audioTranscodeSettings}
+							sourceAudioCodec={media.audioCodec}
+							sourceAudioBitrate={media.audioBitrate}
+							legend="Audio conversion settings"
+							onChange={onChangeAudioTranscodeSettings}
 						/>
 					)}
 
@@ -362,7 +386,8 @@ export function ConfigureStageView({
 							onRequestAbort={onRequestAbort}
 							onRevealOutput={onRevealOutput}
 							onResetJob={onResetJob}
-							onChooseAnotherMedia={() => onMoveStage(0)}
+							onStartAnotherExtraction={onStartAnotherExtraction}
+							onChooseAnotherMedia={onChooseAnotherMedia}
 						/>
 					)}
 				</>

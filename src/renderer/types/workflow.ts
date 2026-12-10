@@ -1,6 +1,7 @@
 /** Supported extraction and processing actions available in the workflow. */
 export type Action =
 	| 'audio'
+	| 'audio-transcode'
 	| 'frames'
 	| 'audio-replace'
 	| 'audio-mute'
@@ -13,7 +14,8 @@ export type Action =
 	| 'video-subtitles';
 
 /** Media stream category targeted by an action. */
-export type RequiredMediaTarget = 'none' | 'audio' | 'video' | 'cover' | 'both';
+export type RequiredMediaTarget =
+	'none' | 'audio' | 'audio-only' | 'video' | 'cover' | 'both';
 
 /** Roadmap capability group used for visual categorization of action cards. */
 export type ActionCategory = 'audio' | 'video' | 'frames' | 'overlays';

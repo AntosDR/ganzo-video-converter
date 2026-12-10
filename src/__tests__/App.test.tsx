@@ -269,10 +269,10 @@ describe('App', () => {
 		).not.toBeInTheDocument();
 
 		const dot1 = screen.getByRole('button', {
-			name: 'Action 1 of 11: Extract audio',
+			name: 'Action 1 of 12: Extract audio',
 		});
 		const dot2 = screen.getByRole('button', {
-			name: 'Action 2 of 11: Extract frames',
+			name: 'Action 2 of 12: Extract frames',
 		});
 		expect(dot1).toHaveAttribute('aria-current', 'true');
 
@@ -291,7 +291,7 @@ describe('App', () => {
 		expect(screen.getByText(/Step 3 of 3/)).toBeInTheDocument();
 	});
 
-	it('renders all 11 implemented roadmap actions without placeholders', async () => {
+	it('renders all 12 implemented roadmap actions without placeholders', async () => {
 		render(<App />);
 		await selectAndAcceptMedia();
 		expect(screen.queryByText('Not available yet')).not.toBeInTheDocument();
@@ -352,6 +352,76 @@ describe('App', () => {
 				sampleRate: 48000,
 			},
 		});
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start another extraction' }),
+		);
+		expect(
+			screen.getByRole('button', { name: 'Choose media' }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('button', {
+				name: 'Media view 1 of 2: Select media',
+			}),
+		).toHaveAttribute('aria-current', 'true');
+	});
+
+	it('converts an audio-only source to another audio format', async () => {
+		const audioOnlyMedia = {
+			path: '/tmp/song.mp3',
+			name: 'song.mp3',
+			extension: 'mp3',
+			durationSeconds: 180,
+			container: 'mp3',
+			videoCodec: null,
+			resolution: null,
+			audioCodec: 'mp3',
+			audioBitrate: '192 kb/s',
+			hasCover: false,
+		};
+		mediaApi.selectMedia.mockResolvedValue(audioOnlyMedia);
+		mediaApi.chooseOutput.mockResolvedValue('/tmp/song.flac');
+		mediaApi.startExtraction.mockResolvedValue({
+			status: 'success',
+			kind: 'audio-transcode',
+			outputPath: '/tmp/song.flac',
+		});
+
+		render(<App />);
+		await selectAndAcceptMedia();
+		fireEvent.click(
+			screen.getByRole('button', {
+				name: 'Action 10 of 12: Convert audio format',
+			}),
+		);
+		selectAction('Convert audio format');
+		expect(
+			screen.getByRole('group', {
+				name: 'Audio conversion settings',
+			}),
+		).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText('Format'), {
+			target: { value: 'flac' },
+		});
+		await chooseOutput('file');
+		const [{ jobId, kind, format }] = mediaApi.chooseOutput.mock.calls[0];
+		expect(kind).toBe('audio-transcode');
+		expect(format).toBe('flac');
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Start extraction' }),
+		);
+		await screen.findByRole('heading', { name: 'Extraction complete' });
+		expect(mediaApi.startExtraction).toHaveBeenCalledWith({
+			jobId,
+			kind: 'audio-transcode',
+			settings: {
+				format: 'flac',
+				bitrate: '192k',
+				sampleRate: 44100,
+			},
+		});
 	});
 
 	it('supports replacing or mixing audio and muting video', async () => {
@@ -359,7 +429,7 @@ describe('App', () => {
 		await selectAndAcceptMedia();
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 3 of 11: Replace / mix audio',
+				name: 'Action 3 of 12: Replace / mix audio',
 			}),
 		);
 		selectAction('Replace / mix audio');
@@ -424,7 +494,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 2 of 11: Extract frames',
+				name: 'Action 2 of 12: Extract frames',
 			}),
 		);
 		const framesHeading = screen.getByRole('heading', {
@@ -438,7 +508,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 5 of 11: Extract cover',
+				name: 'Action 5 of 12: Extract cover',
 			}),
 		);
 		selectAction('Extract cover');
@@ -469,7 +539,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 9 of 11: Convert format / transcode',
+				name: 'Action 9 of 12: Convert format / transcode',
 			}),
 		);
 		selectAction('Convert format / transcode');
@@ -503,7 +573,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 6 of 11: Trim / cut clip',
+				name: 'Action 6 of 12: Trim / cut clip',
 			}),
 		);
 		selectAction('Trim / cut clip');
@@ -521,7 +591,7 @@ describe('App', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 7 of 11: Compress / optimize',
+				name: 'Action 7 of 12: Compress / optimize',
 			}),
 		);
 		selectAction('Compress / optimize');
@@ -551,7 +621,7 @@ describe('App', () => {
 
 		fireEvent.click(
 			screen.getByRole('button', {
-				name: 'Action 10 of 11: Add watermark',
+				name: 'Action 11 of 12: Add watermark',
 			}),
 		);
 		selectAction('Add watermark');

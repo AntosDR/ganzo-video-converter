@@ -96,6 +96,13 @@ export const AVAILABLE_ACTIONS: AvailableActionCard[] = [
 		category: 'video',
 	},
 	{
+		key: 'audio-transcode',
+		title: 'Convert audio format',
+		text: 'Re-encode an audio-only file as MP3, AAC, WAV, FLAC, or OGG.',
+		reqMediaTarget: 'audio-only',
+		category: 'audio',
+	},
+	{
 		key: 'video-watermark',
 		title: 'Add watermark',
 		text: 'Overlay an image or text watermark with position and opacity.',
@@ -144,6 +151,8 @@ export const isActionAvailable = (
 		return media.hasCover;
 	} else if (reqMediaTarget === 'audio') {
 		return media.audioCodec != null;
+	} else if (reqMediaTarget === 'audio-only') {
+		return media.audioCodec != null && media.videoCodec == null;
 	} else if (reqMediaTarget === 'video') {
 		return media.videoCodec != null;
 	} else if (reqMediaTarget === 'both') {
