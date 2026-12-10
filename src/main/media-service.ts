@@ -294,11 +294,11 @@ export function validateVideoTranscodeSettings(
 }
 
 /**
- * Validates video trim settings against start/end times and known media duration.
+ * Validates media trim settings against start/end times and known media duration.
  *
  * @returns A user-facing validation message, or `null` when the settings are valid.
  */
-export function validateVideoTrimSettings(
+export function validateMediaTrimSettings(
 	settings: VideoTrimSettings | undefined,
 	mediaDuration?: number | null,
 ): string | null {
@@ -773,7 +773,7 @@ export class MediaService {
 			kind !== 'audio-mute' &&
 			kind !== 'cover-jpg' &&
 			kind !== 'video-transcode' &&
-			kind !== 'video-trim' &&
+			kind !== 'media-trim' &&
 			kind !== 'video-resize' &&
 			kind !== 'video-compress' &&
 			kind !== 'video-watermark' &&
@@ -822,7 +822,7 @@ export class MediaService {
 		} else if (
 			kind === 'audio-replace' ||
 			kind === 'audio-mute' ||
-			kind === 'video-trim' ||
+			kind === 'media-trim' ||
 			kind === 'video-resize' ||
 			kind === 'video-compress' ||
 			kind === 'video-watermark' ||
@@ -834,7 +834,7 @@ export class MediaService {
 			const suffixMap: Record<string, string> = {
 				'audio-mute': 'muted',
 				'audio-replace': 'audio',
-				'video-trim': 'trimmed',
+				'media-trim': 'trimmed',
 				'video-resize': 'resized',
 				'video-compress': 'compressed',
 				'video-watermark': 'watermarked',
@@ -955,10 +955,10 @@ export class MediaService {
 				if (meta.videoCodec == null)
 					return 'Transcoding requires a video stream.';
 				return validateVideoTranscodeSettings(request.settings);
-			case 'video-trim':
-				if (meta.videoCodec == null)
-					return 'Trimming requires a video stream.';
-				return validateVideoTrimSettings(
+			case 'media-trim':
+				if (meta.videoCodec == null && meta.audioCodec == null)
+					return 'Trimming requires a video stream or audio stream.';
+				return validateMediaTrimSettings(
 					request.settings,
 					meta.durationSeconds,
 				);
@@ -1028,7 +1028,7 @@ export class MediaService {
 				];
 			case 'video-transcode':
 				return this.videoTranscodeArgs(destination, request.settings);
-			case 'video-trim':
+			case 'media-trim':
 				return this.videoTrimArgs(destination, request.settings);
 			case 'video-resize':
 				return this.videoResizeArgs(destination, request.settings);

@@ -508,7 +508,7 @@ describe('App', () => {
 		);
 		selectAction('Trim / cut clip');
 
-		expect(screen.getByText(/Video duration: 60\.0s/)).toBeInTheDocument();
+		expect(screen.getByText(/Media duration: 60\.0s/)).toBeInTheDocument();
 		const startSlider = screen.getByLabelText('Trim start slider');
 		const endSlider = screen.getByLabelText('Trim end slider');
 		fireEvent.change(startSlider, { target: { value: '10' } });

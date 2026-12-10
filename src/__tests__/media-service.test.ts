@@ -11,7 +11,7 @@ import {
 	validateVideoCompressSettings,
 	validateVideoResizeSettings,
 	validateVideoTranscodeSettings,
-	validateVideoTrimSettings,
+	validateMediaTrimSettings,
 	validateVideoWatermarkSettings,
 	validateVideoSubtitlesSettings,
 } from '../main/media-service';
@@ -227,10 +227,10 @@ describe('MediaService validation', () => {
 		).toMatch(/not supported/i);
 
 		expect(
-			validateVideoTrimSettings({ startSeconds: 2, endSeconds: 8 }, 10),
+			validateMediaTrimSettings({ startSeconds: 2, endSeconds: 8 }, 10),
 		).toBeNull();
 		expect(
-			validateVideoTrimSettings({ startSeconds: 8, endSeconds: 5 }, 10),
+			validateMediaTrimSettings({ startSeconds: 8, endSeconds: 5 }, 10),
 		).toMatch(/greater than start time/i);
 
 		expect(

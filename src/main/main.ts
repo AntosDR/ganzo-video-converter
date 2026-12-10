@@ -51,7 +51,7 @@ const VALID_KINDS = new Set([
 	'audio-mute',
 	'cover-jpg',
 	'video-transcode',
-	'video-trim',
+	'media-trim',
 	'video-resize',
 	'video-compress',
 	'video-watermark',

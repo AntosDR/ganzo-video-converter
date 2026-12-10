@@ -157,7 +157,7 @@ export type StartExtractionRequest =
 			kind: 'video-transcode';
 			settings: VideoTranscodeSettings;
 	  }
-	| { jobId: string; kind: 'video-trim'; settings: VideoTrimSettings }
+	| { jobId: string; kind: 'media-trim'; settings: VideoTrimSettings }
 	| { jobId: string; kind: 'video-resize'; settings: VideoResizeSettings }
 	| { jobId: string; kind: 'video-compress'; settings: VideoCompressSettings }
 	| {

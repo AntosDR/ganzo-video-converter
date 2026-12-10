@@ -175,7 +175,7 @@ export default function App() {
 		(action === 'frames' && hasErrors(settingsErrors)) ||
 		(action === 'audio-replace' && hasErrors(audioReplaceErrors)) ||
 		(action === 'video-transcode' && hasErrors(videoTranscodeErrors)) ||
-		(action === 'video-trim' && hasErrors(videoTrimErrors)) ||
+		(action === 'media-trim' && hasErrors(videoTrimErrors)) ||
 		(action === 'video-resize' && hasErrors(videoResizeErrors)) ||
 		(action === 'video-compress' && hasErrors(videoCompressErrors)) ||
 		(action === 'video-watermark' && hasErrors(videoWatermarkErrors)) ||
@@ -533,8 +533,8 @@ export default function App() {
 				return 'cover-jpg';
 			case 'video-transcode':
 				return 'video-transcode';
-			case 'video-trim':
-				return 'video-trim';
+			case 'media-trim':
+				return 'media-trim';
 			case 'video-resize':
 				return 'video-resize';
 			case 'video-compress':
@@ -614,10 +614,10 @@ export default function App() {
 					kind: 'video-transcode',
 					settings: videoTranscodeSettings,
 				};
-			case 'video-trim':
+			case 'media-trim':
 				return {
 					jobId: currentJobId,
-					kind: 'video-trim',
+					kind: 'media-trim',
 					settings: videoTrimSettings,
 				};
 			case 'video-resize':

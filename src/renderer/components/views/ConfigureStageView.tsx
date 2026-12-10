@@ -143,7 +143,7 @@ const ACTION_LABELS: Record<Action, string> = {
 	'audio-mute': 'Remove audio (Mute)',
 	cover: 'Cover art extraction',
 	'video-transcode': 'Convert format / transcode',
-	'video-trim': 'Trim / cut clip',
+	'media-trim': 'Trim / cut clip',
 	'video-resize': 'Resize / crop',
 	'video-compress': 'Compress / optimize',
 	'video-watermark': 'Add watermark',
@@ -259,7 +259,7 @@ export function ConfigureStageView({
 						/>
 					)}
 
-					{action === 'video-trim' && jobState === 'idle' && (
+					{action === 'media-trim' && jobState === 'idle' && (
 						<VideoTrimSettingsForm
 							settings={videoTrimSettings}
 							maxDuration={media.durationSeconds}

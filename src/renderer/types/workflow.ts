@@ -6,14 +6,14 @@ export type Action =
 	| 'audio-mute'
 	| 'cover'
 	| 'video-transcode'
-	| 'video-trim'
+	| 'media-trim'
 	| 'video-resize'
 	| 'video-compress'
 	| 'video-watermark'
 	| 'video-subtitles';
 
 /** Media stream category targeted by an action. */
-export type MediaTarget = 'audio' | 'video' | 'both';
+export type RequiredMediaTarget = 'none' | 'audio' | 'video' | 'cover' | 'both';
 
 /** Roadmap capability group used for visual categorization of action cards. */
 export type ActionCategory = 'audio' | 'video' | 'frames' | 'overlays';
@@ -92,7 +92,7 @@ export interface AvailableActionCard {
 	/** Short summary of what the action produces. */
 	text: string;
 	/** Whether the action targets audio, video, or both media types. */
-	mediaTarget: MediaTarget;
+	reqMediaTarget: RequiredMediaTarget;
 	/** Roadmap capability group for contextual card styling. */
 	category: ActionCategory;
 }

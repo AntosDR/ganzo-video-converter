@@ -40,7 +40,7 @@ export function AudioReplaceSettingsForm({
 			<legend>Audio replacement settings</legend>
 			{maxDuration != null && (
 				<p className="settings-hint">
-					Video duration: {maxDuration.toFixed(1)}s
+					Media duration: {maxDuration.toFixed(1)}s
 				</p>
 			)}
 			<div className="settings-field">

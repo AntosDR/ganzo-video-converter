@@ -97,7 +97,7 @@
 		"publish": {
 			"provider": "github",
 			"releaseType": "prerelease",
-			"vPrefixedTagName": false,
+			"vPrefixedTagName": true,
 			"owner": "AntosDR",
 			"repo": "ganzo-video-converter"
 		},

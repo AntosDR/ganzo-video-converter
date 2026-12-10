@@ -32,7 +32,7 @@ const ACTION_SUCCESS_LABEL: Record<Action, string> = {
 	'audio-mute': 'Muted video',
 	cover: 'Cover art image',
 	'video-transcode': 'Transcoded video',
-	'video-trim': 'Trimmed video',
+	'media-trim': 'Trimmed audio/video',
 	'video-resize': 'Resized / cropped video',
 	'video-compress': 'Compressed video',
 	'video-watermark': 'Watermarked video',

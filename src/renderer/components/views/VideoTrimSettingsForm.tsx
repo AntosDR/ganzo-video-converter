@@ -35,7 +35,7 @@ export function VideoTrimSettingsForm({
 			{maxDuration != null && maxDuration > 0 && (
 				<>
 					<p className="settings-hint">
-						Video duration: {maxDuration.toFixed(1)}s
+						Media duration: {maxDuration.toFixed(1)}s
 						{selectedClipSeconds != null &&
 							` · Selected clip: ${selectedClipSeconds.toFixed(1)}s`}
 					</p>
