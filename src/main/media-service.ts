@@ -294,11 +294,11 @@ export function validateVideoTranscodeSettings(
 }
 
 /**
- * Validates video trim settings against start/end times and known media duration.
+ * Validates media trim settings against start/end times and known media duration.
  *
  * @returns A user-facing validation message, or `null` when the settings are valid.
  */
-export function validateVideoTrimSettings(
+export function validateMediaTrimSettings(
 	settings: VideoTrimSettings | undefined,
 	mediaDuration?: number | null,
 ): string | null {
@@ -769,11 +769,12 @@ export class MediaService {
 			throw new Error('Invalid output selection ID.');
 		if (
 			kind !== 'audio-extract' &&
+			kind !== 'audio-transcode' &&
 			kind !== 'audio-replace' &&
 			kind !== 'audio-mute' &&
 			kind !== 'cover-jpg' &&
 			kind !== 'video-transcode' &&
-			kind !== 'video-trim' &&
+			kind !== 'media-trim' &&
 			kind !== 'video-resize' &&
 			kind !== 'video-compress' &&
 			kind !== 'video-watermark' &&
@@ -789,12 +790,13 @@ export class MediaService {
 			this.selected.path,
 			path.extname(this.selected.path),
 		);
-		if (kind === 'audio-extract') {
+		const inputDirectory = path.dirname(this.selected.path);
+		if (kind === 'audio-extract' || kind === 'audio-transcode') {
 			const info = AUDIO_FORMAT_INFO[format] ?? AUDIO_FORMAT_INFO.mp3;
 			const ext = format in AUDIO_FORMAT_INFO ? format : 'mp3';
 			const picked = await dialog.showSaveDialog(window, {
 				title: `Choose ${ext.toUpperCase()} destination`,
-				defaultPath: `${baseName}.${ext}`,
+				defaultPath: path.join(inputDirectory, `${baseName}.${ext}`),
 				filters: [{ name: info.label, extensions: [ext] }],
 			});
 			if (!picked.canceled && picked.filePath) {
@@ -809,7 +811,7 @@ export class MediaService {
 			const info = VIDEO_CONTAINER_INFO[ext];
 			const picked = await dialog.showSaveDialog(window, {
 				title: `Choose ${ext.toUpperCase()} destination`,
-				defaultPath: `${baseName}.${ext}`,
+				defaultPath: path.join(inputDirectory, `${baseName}.${ext}`),
 				filters: [{ name: info.label, extensions: [ext] }],
 			});
 			if (!picked.canceled && picked.filePath) {
@@ -822,7 +824,7 @@ export class MediaService {
 		} else if (
 			kind === 'audio-replace' ||
 			kind === 'audio-mute' ||
-			kind === 'video-trim' ||
+			kind === 'media-trim' ||
 			kind === 'video-resize' ||
 			kind === 'video-compress' ||
 			kind === 'video-watermark' ||
@@ -834,7 +836,7 @@ export class MediaService {
 			const suffixMap: Record<string, string> = {
 				'audio-mute': 'muted',
 				'audio-replace': 'audio',
-				'video-trim': 'trimmed',
+				'media-trim': 'trimmed',
 				'video-resize': 'resized',
 				'video-compress': 'compressed',
 				'video-watermark': 'watermarked',
@@ -846,7 +848,10 @@ export class MediaService {
 					kind === 'audio-mute'
 						? 'Choose muted video destination'
 						: 'Choose output video destination',
-				defaultPath: `${baseName}-${suffix}.${ext}`,
+				defaultPath: path.join(
+					inputDirectory,
+					`${baseName}-${suffix}.${ext}`,
+				),
 				filters: [
 					{
 						name: `${ext.toUpperCase()} video`,
@@ -864,7 +869,7 @@ export class MediaService {
 		} else if (kind === 'cover-jpg') {
 			const picked = await dialog.showSaveDialog(window, {
 				title: 'Choose cover image destination',
-				defaultPath: `${baseName}-cover.jpg`,
+				defaultPath: path.join(inputDirectory, `${baseName}-cover.jpg`),
 				filters: [{ name: 'JPEG image', extensions: ['jpg', 'jpeg'] }],
 			});
 			if (!picked.canceled && picked.filePath) {
@@ -877,6 +882,7 @@ export class MediaService {
 		} else {
 			const picked = await dialog.showOpenDialog(window, {
 				title: 'Choose JPG output folder',
+				defaultPath: inputDirectory,
 				properties: ['openDirectory', 'createDirectory'],
 			});
 			if (!picked.canceled && picked.filePaths.length > 0)
@@ -936,6 +942,10 @@ export class MediaService {
 				if (meta.audioCodec == null)
 					return 'The selected media does not contain an audio stream.';
 				return validateAudioExtractSettings(request.settings);
+			case 'audio-transcode':
+				if (meta.audioCodec == null || meta.videoCodec != null)
+					return 'Audio format conversion requires an audio-only file.';
+				return validateAudioExtractSettings(request.settings);
 			case 'audio-replace':
 				if (meta.videoCodec == null)
 					return 'Replacing or mixing audio requires a video stream.';
@@ -955,10 +965,10 @@ export class MediaService {
 				if (meta.videoCodec == null)
 					return 'Transcoding requires a video stream.';
 				return validateVideoTranscodeSettings(request.settings);
-			case 'video-trim':
-				if (meta.videoCodec == null)
-					return 'Trimming requires a video stream.';
-				return validateVideoTrimSettings(
+			case 'media-trim':
+				if (meta.videoCodec == null && meta.audioCodec == null)
+					return 'Trimming requires a video stream or audio stream.';
+				return validateMediaTrimSettings(
 					request.settings,
 					meta.durationSeconds,
 				);
@@ -1000,6 +1010,8 @@ export class MediaService {
 		switch (request.kind) {
 			case 'audio-extract':
 				return this.audioExtractArgs(destination, request.settings);
+			case 'audio-transcode':
+				return this.audioTranscodeArgs(destination, request.settings);
 			case 'audio-replace':
 				return this.audioReplaceArgs(destination, request.settings);
 			case 'audio-mute':
@@ -1028,7 +1040,7 @@ export class MediaService {
 				];
 			case 'video-transcode':
 				return this.videoTranscodeArgs(destination, request.settings);
-			case 'video-trim':
+			case 'media-trim':
 				return this.videoTrimArgs(destination, request.settings);
 			case 'video-resize':
 				return this.videoResizeArgs(destination, request.settings);
@@ -1206,6 +1218,31 @@ export class MediaService {
 			'-vn',
 			'-ac',
 			'2',
+		];
+		if (settings.sampleRate != null) {
+			args.push('-ar', String(settings.sampleRate));
+		}
+		if (info.lossy && settings.bitrate) {
+			args.push('-b:a', settings.bitrate);
+		}
+		args.push('-c:a', info.codec, destination);
+		return args;
+	}
+
+	/** Builds FFmpeg arguments for converting an audio-only file to another format. */
+	private audioTranscodeArgs(
+		destination: string,
+		settings: AudioExtractSettings,
+	): string[] {
+		const info = AUDIO_FORMAT_INFO[settings.format];
+		const args = [
+			'-hide_banner',
+			'-y',
+			'-i',
+			this.selected!.path,
+			'-map',
+			'0:a:0',
+			'-vn',
 		];
 		if (settings.sampleRate != null) {
 			args.push('-ar', String(settings.sampleRate));

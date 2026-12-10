@@ -14,6 +14,7 @@ flowchart TD
             A0["Extract Audio (MP3, AAC, WAV, FLAC)"]
             A_REP["Replace / Mix Audio Track"]
             A_MUTE["Remove Audio (Mute)"]
+            A_AUD_FMT["Convert Audio Format (MP3, AAC, WAV, FLAC, OGG)"]
         end
         subgraph S2_VID["Video & Format"]
             A_FMT["Convert Format / Transcode (MP4, WebM, MKV, GIF)"]
@@ -34,6 +35,7 @@ flowchart TD
     subgraph S3["Stage 3: Configure and Run"]
         direction TB
         C0["Configure Audio Extraction\n(Format, Bitrate, Sample Rate, Output)"]
+        C_AUD_FMT["Configure Audio Conversion\n(Format, Bitrate, Sample Rate, Output)"]
         C_REP["Configure Audio Replacement\n(Audio File, Replace/Mix, Offset, Output)"]
         C_MUTE["Configure Mute\n(Output)"]
         C_FMT["Configure Transcode\n(Container, Codec, Resolution, CRF/Bitrate, Output)"]
@@ -54,6 +56,7 @@ flowchart TD
     A_REP -->|"Selected"| C_REP
     A_MUTE -->|"Selected"| C_MUTE
     A_FMT -->|"Selected"| C_FMT
+    A_AUD_FMT -->|"Selected"| C_AUD_FMT
     A_TRIM -->|"Selected"| C_TRIM
     A_RESIZE -->|"Selected"| C_RESIZE
     A_COMP -->|"Selected"| C_COMP
@@ -66,6 +69,7 @@ flowchart TD
     C_REP -->|"Start job"| W0
     C_MUTE -->|"Start job"| W0
     C_FMT -->|"Start job"| W0
+    C_AUD_FMT -->|"Start job"| W0
     C_TRIM -->|"Start job"| W0
     C_RESIZE -->|"Start job"| W0
     C_COMP -->|"Start job"| W0
@@ -81,6 +85,7 @@ flowchart TD
     - **Extract Audio**: Expand beyond MP3 to AAC, WAV, FLAC, and OGG with configurable bitrate and sample rate.
     - **Replace / Mix Audio**: Import a secondary audio file to replace or mix with the existing track.
     - **Remove Audio**: Strip the audio stream (`-an`) without re-encoding video.
+    - **Convert Audio Format**: Re-encode an audio-only file as MP3, AAC, WAV, FLAC, or OGG, with optional bitrate and sample-rate controls. Keeps the source channel count.
 - **Video & Format**:
     - **Convert Format / Transcode**: Convert between containers (MP4, WebM, MKV, MOV, animated GIF) with codec and quality controls.
     - **Trim / Cut**: Extract a time range with optional stream copy for fast lossless cuts.

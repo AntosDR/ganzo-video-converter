@@ -36,77 +36,84 @@ export const AVAILABLE_ACTIONS: AvailableActionCard[] = [
 		key: 'audio',
 		title: 'Extract audio',
 		text: 'Extract audio to MP3, AAC, WAV, FLAC, or OGG.',
-		mediaTarget: 'both',
+		reqMediaTarget: 'both',
 		category: 'audio',
 	},
 	{
 		key: 'frames',
 		title: 'Extract frames',
 		text: 'Create numbered JPG, PNG, or WebP frames in a chosen folder.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'frames',
 	},
 	{
 		key: 'audio-replace',
 		title: 'Replace / mix audio',
 		text: 'Replace or mix the video audio track with another audio file.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'audio',
 	},
 	{
 		key: 'audio-mute',
 		title: 'Remove audio (Mute)',
 		text: 'Strip the audio stream without re-encoding video.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'both',
 		category: 'audio',
 	},
 	{
 		key: 'cover',
 		title: 'Extract cover',
 		text: 'Extract embedded cover art as a JPG image.',
-		mediaTarget: 'audio',
+		reqMediaTarget: 'cover',
 		category: 'frames',
 	},
 	{
-		key: 'video-trim',
+		key: 'media-trim',
 		title: 'Trim / cut clip',
 		text: 'Extract a time range with optional lossless stream copy.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'none',
 		category: 'video',
 	},
 	{
 		key: 'video-compress',
 		title: 'Compress / optimize',
 		text: 'Reduce file size using quality presets or a target size.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'video',
 	},
 	{
 		key: 'video-resize',
 		title: 'Resize / crop',
 		text: 'Scale video dimensions or crop to standard aspect ratios.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'video',
 	},
 	{
 		key: 'video-transcode',
 		title: 'Convert format / transcode',
 		text: 'Convert between MP4, WebM, MKV, MOV, and animated GIF.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'video',
+	},
+	{
+		key: 'audio-transcode',
+		title: 'Convert audio format',
+		text: 'Re-encode an audio-only file as MP3, AAC, WAV, FLAC, or OGG.',
+		reqMediaTarget: 'audio-only',
+		category: 'audio',
 	},
 	{
 		key: 'video-watermark',
 		title: 'Add watermark',
 		text: 'Overlay an image or text watermark with position and opacity.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'overlays',
 	},
 	{
 		key: 'video-subtitles',
 		title: 'Burn / add subtitles',
 		text: 'Burn .srt / .ass subtitles into video or embed as a soft track.',
-		mediaTarget: 'video',
+		reqMediaTarget: 'video',
 		category: 'overlays',
 	},
 ];
@@ -133,24 +140,25 @@ export const isActionAvailable = (
 	media: MediaDescriptor | null,
 ): boolean => {
 	if (!media) return false;
-	switch (actionKey) {
-		case 'audio':
-			return media.audioCodec != null;
-		case 'audio-replace':
-			return media.videoCodec != null;
-		case 'audio-mute':
-			return media.videoCodec != null && media.audioCodec != null;
-		case 'cover':
-			return media.hasCover;
-		case 'video-transcode':
-		case 'video-trim':
-		case 'video-resize':
-		case 'video-compress':
-		case 'video-watermark':
-		case 'video-subtitles':
-		case 'frames':
-			return media.videoCodec != null;
+	const reqMediaTarget = AVAILABLE_ACTIONS.find(
+		(card) => card.key === actionKey,
+	)?.reqMediaTarget;
+
+	if (!reqMediaTarget) return false;
+	if (reqMediaTarget === 'none') {
+		return media.audioCodec != null || media.videoCodec != null;
+	} else if (reqMediaTarget === 'cover') {
+		return media.hasCover;
+	} else if (reqMediaTarget === 'audio') {
+		return media.audioCodec != null;
+	} else if (reqMediaTarget === 'audio-only') {
+		return media.audioCodec != null && media.videoCodec == null;
+	} else if (reqMediaTarget === 'video') {
+		return media.videoCodec != null;
+	} else if (reqMediaTarget === 'both') {
+		return media.audioCodec != null && media.videoCodec != null;
 	}
+	return false;
 };
 
 /**

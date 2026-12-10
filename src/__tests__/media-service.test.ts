@@ -11,7 +11,7 @@ import {
 	validateVideoCompressSettings,
 	validateVideoResizeSettings,
 	validateVideoTranscodeSettings,
-	validateVideoTrimSettings,
+	validateMediaTrimSettings,
 	validateVideoWatermarkSettings,
 	validateVideoSubtitlesSettings,
 } from '../main/media-service';
@@ -93,6 +93,7 @@ describe('MediaService validation', () => {
 			expect.any(Object),
 			expect.objectContaining({
 				title: 'Choose MP3 destination',
+				defaultPath: path.join('/media', 'clip.mp3'),
 				filters: [{ name: 'MP3 audio', extensions: ['mp3'] }],
 			}),
 		);
@@ -140,6 +141,107 @@ describe('MediaService validation', () => {
 		).toMatch(/Unsupported audio file type/i);
 	});
 
+	it('chooses the requested audio conversion format and preserves source channels', async () => {
+		const service = new MediaService('/fake/ffmpeg');
+		Object.assign(service, {
+			selected: {
+				path: '/media/song.mp3',
+				metadata: {
+					path: '/media/song.mp3',
+					audioCodec: 'mp3',
+					videoCodec: null,
+				},
+			},
+		});
+		(dialog.showSaveDialog as jest.Mock).mockResolvedValue({
+			canceled: false,
+			filePath: '/out/song.wav',
+		});
+
+		const destination = await service.chooseOutput(
+			{} as BrowserWindow,
+			'job-audtrans1',
+			'audio-transcode',
+			'flac',
+		);
+		expect(destination).toBe(path.join('/out', 'song.flac'));
+		expect(dialog.showSaveDialog).toHaveBeenCalledWith(
+			expect.any(Object),
+			expect.objectContaining({
+				title: 'Choose FLAC destination',
+				defaultPath: path.join('/media', 'song.flac'),
+				filters: [{ name: 'FLAC audio', extensions: ['flac'] }],
+			}),
+		);
+
+		const args = (
+			service as unknown as {
+				buildJobArgs: (
+					request: {
+						jobId: string;
+						kind: 'audio-transcode';
+						settings: {
+							format: 'flac';
+							sampleRate: 48000;
+						};
+					},
+					output: string,
+				) => string[];
+			}
+		).buildJobArgs(
+			{
+				jobId: 'job-audtrans1',
+				kind: 'audio-transcode',
+				settings: { format: 'flac', sampleRate: 48000 },
+			},
+			destination!,
+		);
+		expect(args).toEqual([
+			'-hide_banner',
+			'-y',
+			'-i',
+			'/media/song.mp3',
+			'-map',
+			'0:a:0',
+			'-vn',
+			'-ar',
+			'48000',
+			'-c:a',
+			'flac',
+			destination,
+		]);
+		expect(args).not.toContain('-ac');
+	});
+
+	it('rejects audio conversion when the source includes video', async () => {
+		const service = new MediaService('/fake/ffmpeg');
+		Object.assign(service, {
+			selected: {
+				path: '/media/clip.mp4',
+				metadata: {
+					path: '/media/clip.mp4',
+					audioCodec: 'aac',
+					videoCodec: 'h264',
+				},
+			},
+		});
+
+		const result = await service.start(
+			{} as BrowserWindow,
+			{} as WebContents,
+			{
+				jobId: 'job-audtrans2',
+				kind: 'audio-transcode',
+				settings: { format: 'mp3' },
+			},
+			jest.fn(),
+		);
+		expect(result).toEqual({
+			status: 'error',
+			message: 'Audio format conversion requires an audio-only file.',
+		});
+	});
+
 	it('chooses container-matched output for mute and replace-audio jobs', async () => {
 		const service = new MediaService('/fake/ffmpeg');
 		Object.assign(service, {
@@ -168,6 +270,7 @@ describe('MediaService validation', () => {
 			expect.any(Object),
 			expect.objectContaining({
 				title: 'Choose muted video destination',
+				defaultPath: path.join('/media', 'clip-muted.mkv'),
 				filters: [{ name: 'MKV video', extensions: ['mkv'] }],
 			}),
 		);
@@ -198,6 +301,12 @@ describe('MediaService validation', () => {
 		);
 
 		expect(destination).toBe(path.join('/out', 'song-cover.jpg'));
+		expect(dialog.showSaveDialog).toHaveBeenCalledWith(
+			expect.any(Object),
+			expect.objectContaining({
+				defaultPath: path.join('/media', 'song-cover.jpg'),
+			}),
+		);
 		const result = await service.start(
 			{} as BrowserWindow,
 			{} as WebContents,
@@ -227,10 +336,10 @@ describe('MediaService validation', () => {
 		).toMatch(/not supported/i);
 
 		expect(
-			validateVideoTrimSettings({ startSeconds: 2, endSeconds: 8 }, 10),
+			validateMediaTrimSettings({ startSeconds: 2, endSeconds: 8 }, 10),
 		).toBeNull();
 		expect(
-			validateVideoTrimSettings({ startSeconds: 8, endSeconds: 5 }, 10),
+			validateMediaTrimSettings({ startSeconds: 8, endSeconds: 5 }, 10),
 		).toMatch(/greater than start time/i);
 
 		expect(
@@ -275,6 +384,12 @@ describe('MediaService validation', () => {
 			'webm',
 		);
 		expect(destination).toBe(path.join('/out', 'clip.webm'));
+		expect(dialog.showSaveDialog).toHaveBeenCalledWith(
+			expect.any(Object),
+			expect.objectContaining({
+				defaultPath: path.join('/media', 'clip.webm'),
+			}),
+		);
 	});
 
 	it('validates PNG/WebP frame formats, watermark, and subtitle settings', () => {
@@ -341,6 +456,10 @@ describe('MediaService validation', () => {
 			'frames-jpg',
 		);
 		expect(destination).toBe('/output/frames');
+		expect(dialog.showOpenDialog).toHaveBeenCalledWith(
+			expect.any(Object),
+			expect.objectContaining({ defaultPath: '/media' }),
+		);
 
 		const invalid = await service.start(
 			{} as BrowserWindow,

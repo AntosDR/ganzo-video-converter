@@ -47,11 +47,12 @@ const trusted = (event: IpcMainInvokeEvent) =>
 
 const VALID_KINDS = new Set([
 	'audio-extract',
+	'audio-transcode',
 	'audio-replace',
 	'audio-mute',
 	'cover-jpg',
 	'video-transcode',
-	'video-trim',
+	'media-trim',
 	'video-resize',
 	'video-compress',
 	'video-watermark',

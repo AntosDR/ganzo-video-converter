@@ -11,6 +11,7 @@ import 'swiper/css';
 import type {
 	AudioExtractSettings,
 	AudioReplaceSettings,
+	AudioTranscodeSettings,
 	FrameSettings,
 	MediaDescriptor,
 	StartExtractionRequest,
@@ -44,6 +45,12 @@ import {
 import './App.css';
 
 const DEFAULT_AUDIO_EXTRACT_SETTINGS: AudioExtractSettings = {
+	format: 'mp3',
+	bitrate: '192k',
+	sampleRate: 44100,
+};
+
+const DEFAULT_AUDIO_TRANSCODE_SETTINGS: AudioTranscodeSettings = {
 	format: 'mp3',
 	bitrate: '192k',
 	sampleRate: 44100,
@@ -126,6 +133,8 @@ export default function App() {
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const [audioExtractSettings, setAudioExtractSettings] =
 		useState<AudioExtractSettings>(DEFAULT_AUDIO_EXTRACT_SETTINGS);
+	const [audioTranscodeSettings, setAudioTranscodeSettings] =
+		useState<AudioTranscodeSettings>(DEFAULT_AUDIO_TRANSCODE_SETTINGS);
 	const [audioReplaceSettings, setAudioReplaceSettings] =
 		useState<AudioReplaceSettings>(DEFAULT_AUDIO_REPLACE_SETTINGS);
 	const [secondaryAudioName, setSecondaryAudioName] = useState('');
@@ -175,7 +184,7 @@ export default function App() {
 		(action === 'frames' && hasErrors(settingsErrors)) ||
 		(action === 'audio-replace' && hasErrors(audioReplaceErrors)) ||
 		(action === 'video-transcode' && hasErrors(videoTranscodeErrors)) ||
-		(action === 'video-trim' && hasErrors(videoTrimErrors)) ||
+		(action === 'media-trim' && hasErrors(videoTrimErrors)) ||
 		(action === 'video-resize' && hasErrors(videoResizeErrors)) ||
 		(action === 'video-compress' && hasErrors(videoCompressErrors)) ||
 		(action === 'video-watermark' && hasErrors(videoWatermarkErrors)) ||
@@ -326,6 +335,14 @@ export default function App() {
 		setChoosingOutput(false);
 	};
 
+	/** Returns to the media picker after a completed or cancelled extraction. */
+	const returnToMediaSelection = () => {
+		resetJob();
+		setAction(null);
+		setMediaSlide(1);
+		setStage(0);
+	};
+
 	/** Applies inspected media metadata and advances the first carousel to review. */
 	const applyInspectedMedia = (result: MediaDescriptor) => {
 		setMedia(result);
@@ -373,6 +390,7 @@ export default function App() {
 		setMedia(null);
 		setAction(null);
 		setAudioExtractSettings(DEFAULT_AUDIO_EXTRACT_SETTINGS);
+		setAudioTranscodeSettings(DEFAULT_AUDIO_TRANSCODE_SETTINGS);
 		setAudioReplaceSettings(DEFAULT_AUDIO_REPLACE_SETTINGS);
 		setSecondaryAudioName('');
 		setVideoTranscodeSettings(DEFAULT_VIDEO_TRANSCODE_SETTINGS);
@@ -433,6 +451,17 @@ export default function App() {
 			setJobId('');
 		}
 		setAudioExtractSettings(next);
+	};
+
+	/** Updates audio conversion settings and clears a stale output path on format changes. */
+	const handleAudioTranscodeSettingsChange = (
+		next: AudioTranscodeSettings,
+	) => {
+		if (next.format !== audioTranscodeSettings.format && destination) {
+			setDestination('');
+			setJobId('');
+		}
+		setAudioTranscodeSettings(next);
 	};
 
 	/** Updates video transcode settings and clears any stale output path when container changes. */
@@ -525,6 +554,8 @@ export default function App() {
 		switch (currentAction) {
 			case 'audio':
 				return 'audio-extract';
+			case 'audio-transcode':
+				return 'audio-transcode';
 			case 'audio-replace':
 				return 'audio-replace';
 			case 'audio-mute':
@@ -533,8 +564,8 @@ export default function App() {
 				return 'cover-jpg';
 			case 'video-transcode':
 				return 'video-transcode';
-			case 'video-trim':
-				return 'video-trim';
+			case 'media-trim':
+				return 'media-trim';
 			case 'video-resize':
 				return 'video-resize';
 			case 'video-compress':
@@ -561,7 +592,9 @@ export default function App() {
 				format:
 					action === 'audio'
 						? audioExtractSettings.format
-						: undefined,
+						: action === 'audio-transcode'
+							? audioTranscodeSettings.format
+							: undefined,
 				container:
 					action === 'video-transcode'
 						? videoTranscodeSettings.container
@@ -598,6 +631,12 @@ export default function App() {
 					kind: 'audio-extract',
 					settings: audioExtractSettings,
 				};
+			case 'audio-transcode':
+				return {
+					jobId: currentJobId,
+					kind: 'audio-transcode',
+					settings: audioTranscodeSettings,
+				};
 			case 'audio-replace':
 				return {
 					jobId: currentJobId,
@@ -614,10 +653,10 @@ export default function App() {
 					kind: 'video-transcode',
 					settings: videoTranscodeSettings,
 				};
-			case 'video-trim':
+			case 'media-trim':
 				return {
 					jobId: currentJobId,
-					kind: 'video-trim',
+					kind: 'media-trim',
 					settings: videoTrimSettings,
 				};
 			case 'video-resize':
@@ -809,6 +848,7 @@ export default function App() {
 						destination={destination}
 						choosingOutput={choosingOutput}
 						audioExtractSettings={audioExtractSettings}
+						audioTranscodeSettings={audioTranscodeSettings}
 						audioReplaceSettings={audioReplaceSettings}
 						secondaryAudioName={secondaryAudioName}
 						audioReplaceErrors={audioReplaceErrors}
@@ -841,6 +881,9 @@ export default function App() {
 						onChangeAudioExtractSettings={
 							handleAudioExtractSettingsChange
 						}
+						onChangeAudioTranscodeSettings={
+							handleAudioTranscodeSettingsChange
+						}
 						onChangeAudioReplaceSettings={setAudioReplaceSettings}
 						onSelectAudioFile={selectAudioFile}
 						onChangeVideoTranscodeSettings={
@@ -863,6 +906,8 @@ export default function App() {
 						onRequestAbort={() => setConfirmOpen(true)}
 						onRevealOutput={revealOutput}
 						onResetJob={resetJob}
+						onStartAnotherExtraction={returnToMediaSelection}
+						onChooseAnotherMedia={returnToMediaSelection}
 						onMoveStage={moveStage}
 					/>
 				</SwiperSlide>

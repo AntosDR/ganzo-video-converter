@@ -12,10 +12,11 @@ flowchart TD
       A0["Extract audio to MP3"]
       A1["Extract frames to JPG"]
       A2["Change format / Add watermark / Replace audio (Unavailable)"]
+      A3["Convert audio format (audio-only files)"]
     end
 
     subgraph S3["Stage 3: Configure and Run"]
-      C0["Configure Audio and Run"]
+      C0["Configure Audio Extraction / Conversion and Run"]
       C1["Configure JPG Frames and Run"]
       C2["Configure Other and Run (Unavailable)"]
     end
@@ -26,6 +27,7 @@ flowchart TD
     A0 -->|"Selected"| C0
     A1 -->|"Selected"| C1
     A2 -->|"Selected"| C2
+    A3 -->|"Selected"| C0
 
     C0 -->|"Start extraction"| W0
     C1 -->|"Start extraction"| W0
@@ -47,6 +49,7 @@ flowchart TD
         A0["Extract audio to MP3"]
         A1["Extract frames to JPG"]
         A2["Change format / Add watermark / Replace audio (Unavailable)"]
+        A3["Convert audio format (audio-only files)"]
     end
 
     subgraph S3["Stage 3: Configure and Run"]
@@ -81,4 +84,4 @@ flowchart TD
 
 - **Top step bar (`step-nav`)**: Allows jumping to any unlocked stage (Stage 2 requires media; Stage 3 requires media and an action; disabled while a job is running or cancelling).
 - **Vertical stages**: Controlled via the step bar, stage navigation buttons, mousewheel, touch swipe, or `ArrowUp` / `ArrowDown` keys.
-- **Horizontal carousels**: Within Stage 1 (2 views) and Stage 2 (5 action cards), controlled via Previous/Next buttons, touch swipe, or `ArrowLeft` / `ArrowRight` keys.
+- **Horizontal carousels**: Within Stage 1 (2 views) and Stage 2 (12 implemented action cards), controlled via Previous/Next buttons, touch swipe, or `ArrowLeft` / `ArrowRight` keys. Audio format conversion is available only for audio-only files.

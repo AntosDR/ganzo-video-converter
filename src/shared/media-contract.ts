@@ -29,6 +29,9 @@ export type AudioExtractSettings = {
 	sampleRate?: AudioSampleRate;
 };
 
+/** Parameters for transcoding an audio-only file to another audio format. */
+export type AudioTranscodeSettings = AudioExtractSettings;
+
 /** Mode for combining a secondary audio file with a video's audio track. */
 export type AudioMixMode = 'replace' | 'mix';
 
@@ -149,6 +152,11 @@ export type VideoSubtitlesSettings = {
 /** Discriminated request sent to the main process to start a media job. */
 export type StartExtractionRequest =
 	| { jobId: string; kind: 'audio-extract'; settings: AudioExtractSettings }
+	| {
+			jobId: string;
+			kind: 'audio-transcode';
+			settings: AudioTranscodeSettings;
+	  }
 	| { jobId: string; kind: 'audio-replace'; settings: AudioReplaceSettings }
 	| { jobId: string; kind: 'audio-mute' }
 	| { jobId: string; kind: 'cover-jpg' }
@@ -157,7 +165,7 @@ export type StartExtractionRequest =
 			kind: 'video-transcode';
 			settings: VideoTranscodeSettings;
 	  }
-	| { jobId: string; kind: 'video-trim'; settings: VideoTrimSettings }
+	| { jobId: string; kind: 'media-trim'; settings: VideoTrimSettings }
 	| { jobId: string; kind: 'video-resize'; settings: VideoResizeSettings }
 	| { jobId: string; kind: 'video-compress'; settings: VideoCompressSettings }
 	| {

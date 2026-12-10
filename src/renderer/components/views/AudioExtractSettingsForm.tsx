@@ -13,6 +13,8 @@ export interface AudioExtractSettingsFormProps {
 	sourceAudioCodec: string | null;
 	/** Source audio bitrate, or `null` if unavailable. */
 	sourceAudioBitrate: string | null;
+	/** Fieldset heading, defaulting to audio extraction. */
+	legend?: string;
 	/** Updates the audio extraction settings object. */
 	onChange: (next: AudioExtractSettings) => void;
 }
@@ -26,13 +28,14 @@ export function AudioExtractSettingsForm({
 	settings,
 	sourceAudioCodec,
 	sourceAudioBitrate,
+	legend = 'Audio extraction settings',
 	onChange,
 }: AudioExtractSettingsFormProps) {
 	const isLossless = LOSSLESS_FORMATS.has(settings.format);
 
 	return (
 		<fieldset className="frame-settings">
-			<legend>Audio extraction settings</legend>
+			<legend>{legend}</legend>
 			{(sourceAudioCodec || sourceAudioBitrate) && (
 				<p className="settings-hint">
 					Source audio:{' '}
